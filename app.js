@@ -4754,6 +4754,314 @@ function PollCompose({
   })));
 }
 
+/* ═══════════ 💛 오늘 내 마음 ═══════════
+   여덟 칸 = 네 줄 × 두 칸. 왼쪽 = 마음이 힘듦 / 오른쪽 = 마음이 좋음, 위 → 아래 = 기운 많음 → 적음.
+   칸마다 쉬운 말 5개 (모두 40개). 말 자리는 한국어 감정 단어 연구 점수(VA-KOR: 박인조·민경환 2005 외 3편)로 점검했다.
+   원래 예일 '무드 미터' 표의 단어 배치·이름은 쓰지 않는다 (두 축 생각만 빌림).
+   · 나만 보기 = 이 폰에만 저장 (서버에 올리지 않음)
+   · 오늘만 가족에게 = mood_checkins 표 (식구당 하루 한 줄, 서버가 오늘·어제 것만 보여 줌, 알림 없음, 백업에 넣지 않음)
+   · 진단처럼 보이지 않게: 점수·연속 기록·"안 골랐어요" 표시 없음. 힘든 칸이면 내 화면에만 '도움이 필요할 때' */
+const MOOD = {
+  r1: {
+    nm: '화나요',
+    face: '😠',
+    ds: '속이 확 끓어요',
+    c: '#E5574A',
+    bg: '#FFCFC7',
+    words: ['화나요', '짜증나요', '억울해요', '분해요', '무서워요']
+  },
+  y1: {
+    nm: '신나요',
+    face: '🤩',
+    ds: '날아갈 것 같아요',
+    c: '#E0A100',
+    bg: '#FFE592',
+    words: ['신나요', '설레요', '짜릿해요', '기뻐요', '즐거워요']
+  },
+  r2: {
+    nm: '걱정돼요',
+    face: '😟',
+    ds: '마음이 조마조마해요',
+    c: '#E5574A',
+    bg: '#FFE2DD',
+    words: ['걱정돼요', '긴장돼요', '초조해요', '불안해요', '속상해요']
+  },
+  y2: {
+    nm: '행복해요',
+    face: '😊',
+    ds: '기분이 참 좋아요',
+    c: '#E0A100',
+    bg: '#FFF4CF',
+    words: ['행복해요', '반가워요', '뿌듯해요', '재밌어요', '감동했어요']
+  },
+  b1: {
+    nm: '슬퍼요',
+    face: '😢',
+    ds: '마음이 아파요',
+    c: '#4C7FE0',
+    bg: '#E2EBFF',
+    words: ['슬퍼요', '서운해요', '답답해요', '외로워요', '그리워요']
+  },
+  g1: {
+    nm: '고마워요',
+    face: '🥰',
+    ds: '마음이 따뜻해요',
+    c: '#2F9E6B',
+    bg: '#DDF3E7',
+    words: ['고마워요', '감사해요', '따뜻해요', '든든해요', '다행이에요']
+  },
+  b2: {
+    nm: '지쳤어요',
+    face: '😩',
+    ds: '기운이 하나도 없어요',
+    c: '#4C7FE0',
+    bg: '#CBDAFF',
+    words: ['피곤해요', '지쳤어요', '힘이 없어요', '심심해요', '졸려요']
+  },
+  g2: {
+    nm: '편안해요',
+    face: '😌',
+    ds: '조용하고 차분해요',
+    c: '#2F9E6B',
+    bg: '#C4EAD4',
+    words: ['편안해요', '느긋해요', '차분해요', '안심돼요', '포근해요']
+  }
+};
+const MOOD_ROWS = [['r1', 'y1'], ['r2', 'y2'], ['b1', 'g1'], ['b2', 'g2']];
+const moodHard = cell => cell && (cell[0] === 'r' || cell[0] === 'b');
+const moodWord = m => m && (m.word || (MOOD[m.cell] || {}).nm) || '';
+function MoodChip({
+  m
+}) {
+  const q = MOOD[m.cell];
+  if (!q) return null;
+  return /*#__PURE__*/React.createElement("span", {
+    className: "md-chip",
+    style: {
+      background: q.bg
+    }
+  }, /*#__PURE__*/React.createElement("i", {
+    style: {
+      background: q.c
+    }
+  }), moodWord(m));
+}
+function MoodCard() {
+  const C = useC();
+  const m = C.myMood;
+  if (!m) return /*#__PURE__*/React.createElement("div", {
+    className: "md-card"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "md-t"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "md-four"
+  }, /*#__PURE__*/React.createElement("i", {
+    style: {
+      background: '#E0A100'
+    }
+  }), /*#__PURE__*/React.createElement("i", {
+    style: {
+      background: '#2F9E6B'
+    }
+  }), /*#__PURE__*/React.createElement("i", {
+    style: {
+      background: '#4C7FE0'
+    }
+  }), /*#__PURE__*/React.createElement("i", {
+    style: {
+      background: '#E5574A'
+    }
+  })), "\uC624\uB298 \uB9C8\uC74C\uC740 \uC5B4\uB54C\uC694?"), /*#__PURE__*/React.createElement("div", {
+    className: "md-s"
+  }, "\uC5B4\uB290 \uB9C8\uC74C\uC774\uB4E0 \uAD1C\uCC2E\uC544\uC694. \uC548 \uACE8\uB77C\uB3C4 \uB3FC\uC694."), /*#__PURE__*/React.createElement("button", {
+    className: "btn primary block",
+    onClick: () => C.openMood()
+  }, "\uD83D\uDC9B \uC624\uB298 \uB0B4 \uB9C8\uC74C \uACE0\uB974\uAE30"));
+  const q = MOOD[m.cell];
+  return /*#__PURE__*/React.createElement("div", {
+    className: "md-card"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "md-t"
+  }, "\uC624\uB298 \uB0B4 \uB9C8\uC74C"), /*#__PURE__*/React.createElement("div", {
+    className: "md-mine",
+    style: {
+      background: q.bg
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "md-face"
+  }, q.face), /*#__PURE__*/React.createElement("div", {
+    className: "grow"
+  }, /*#__PURE__*/React.createElement("b", null, moodWord(m)), /*#__PURE__*/React.createElement("span", null, m.vis === 'fam' ? '👨‍👩‍👧 오늘만 가족에게 보여요' : '🔒 나만 봐요')), /*#__PURE__*/React.createElement("button", {
+    className: "md-edit",
+    onClick: () => C.openMood()
+  }, "\uACE0\uCE58\uAE30")), moodHard(m.cell) && /*#__PURE__*/React.createElement("div", {
+    className: "md-help"
+  }, "\uB9C8\uC74C\uC774 \uBB34\uAC70\uC6B4 \uB0A0\uB3C4 \uC788\uC5B4\uC694. \uD63C\uC790 \uBC84\uAC81\uB2E4\uBA74 \uBBFF\uC744 \uC218 \uC788\uB294 \uC2DD\uAD6C\uB098 \uC804\uBB38\uAC00\uC640 \uC774\uC57C\uAE30\uD574 \uBCF4\uC138\uC694.", /*#__PURE__*/React.createElement("button", {
+    onClick: () => C.openMood('help')
+  }, "\uB3C4\uC6C0\uC774 \uD544\uC694\uD560 \uB54C \u203A")));
+}
+function MoodSheet({
+  open,
+  start,
+  onClose
+}) {
+  const C = useC();
+  const [step, setStep] = useState('cells');
+  const [cell, setCell] = useState(null);
+  const [word, setWord] = useState(null);
+  const [vis, setVis] = useState('me');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const m = C.myMood;
+    setStep(start === 'help' ? 'help' : 'cells');
+    setCell(m ? m.cell : null);
+    setWord(m ? m.word || null : null);
+    setVis('me'); // 가족에게 보여 주기는 매번 직접 고른다 (어제 고른 걸 이어받지 않음)
+  }, [open]);
+  const q = cell && MOOD[cell];
+  const save = async () => {
+    if (busy) return;
+    setBusy(true);
+    const ok = await C.saveMood({
+      cell,
+      word,
+      vis
+    });
+    setBusy(false);
+    if (ok) onClose();
+  };
+  const remove = async () => {
+    if (busy) return;
+    setBusy(true);
+    const ok = await C.clearMood();
+    setBusy(false);
+    if (ok) onClose();
+  };
+  const back = step === 'words' ? () => setStep('cells') : step === 'who' ? () => setStep('words') : null;
+  return /*#__PURE__*/React.createElement(Sheet, {
+    open: open,
+    onClose: onClose,
+    title: step === 'help' ? '도움이 필요할 때' : '지금 내 마음',
+    right: back ? /*#__PURE__*/React.createElement("button", {
+      className: "md-back",
+      onClick: back
+    }, "\u2039 \uB4A4\uB85C") : null,
+    footer: step === 'who' ? /*#__PURE__*/React.createElement("button", {
+      className: "btn primary block",
+      disabled: busy,
+      onClick: save
+    }, vis === 'fam' ? '오늘만 가족에게 보여주기' : '나만 볼 수 있게 저장') : null
+  }, step === 'cells' && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("p", {
+    className: "md-lead"
+  }, "\uAC00\uC7A5 \uAC00\uAE4C\uC6B4 \uCE78\uC744 \uB20C\uB7EC \uC8FC\uC138\uC694. \uB4E4\uC5B4\uAC00\uC11C \uB9D0\uC744 \uACE8\uB77C\uC694."), /*#__PURE__*/React.createElement("div", {
+    className: "md-ax md-ax2"
+  }, /*#__PURE__*/React.createElement("span", null, "\uB9C8\uC74C\uC774 \uD798\uB4E4\uC5B4\uC694"), /*#__PURE__*/React.createElement("span", null, "\uB9C8\uC74C\uC774 \uC88B\uC544\uC694")), /*#__PURE__*/React.createElement("div", {
+    className: "md-ax"
+  }, "\u2B06 \uAE30\uC6B4\uC774 \uB9CE\uC544\uC694"), /*#__PURE__*/React.createElement("div", {
+    className: "md-grid"
+  }, MOOD_ROWS.map((r, i) => /*#__PURE__*/React.createElement(React.Fragment, {
+    key: i
+  }, i === 2 && /*#__PURE__*/React.createElement("div", {
+    className: "md-mid"
+  }), r.map(k => {
+    const x = MOOD[k];
+    return /*#__PURE__*/React.createElement("button", {
+      key: k,
+      className: 'md-cell' + (cell === k ? ' on' : ''),
+      style: {
+        background: x.bg
+      },
+      onClick: () => {
+        if (cell !== k) setWord(null);
+        setCell(k);
+        setStep('words');
+      }
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "md-h"
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "md-face"
+    }, x.face), /*#__PURE__*/React.createElement("b", null, x.nm), /*#__PURE__*/React.createElement("span", {
+      className: "md-go"
+    }, "\u203A")), /*#__PURE__*/React.createElement("span", {
+      className: "md-peek"
+    }, x.words.map(w => /*#__PURE__*/React.createElement("span", {
+      key: w
+    }, w))));
+  })))), /*#__PURE__*/React.createElement("div", {
+    className: "md-ax"
+  }, "\u2B07 \uAE30\uC6B4\uC774 \uC801\uC5B4\uC694"), /*#__PURE__*/React.createElement("div", {
+    className: "md-links"
+  }, /*#__PURE__*/React.createElement("button", {
+    onClick: () => {
+      onClose();
+      C.toast('괜찮아요. 다음에 골라도 돼요');
+    }
+  }, "\uC798 \uBAA8\uB974\uACA0\uC5B4\uC694"), C.myMood ? /*#__PURE__*/React.createElement("button", {
+    onClick: remove
+  }, "\uC624\uB298 \uB9C8\uC74C \uC9C0\uC6B0\uAE30") : /*#__PURE__*/React.createElement("button", {
+    onClick: onClose
+  }, "\uC9C0\uAE08\uC740 \uAC74\uB108\uB6F0\uAE30"))), step === 'words' && q && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+    className: "md-pv",
+    style: {
+      background: q.bg
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "md-face"
+  }, q.face), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, q.nm), /*#__PURE__*/React.createElement("span", null, q.ds))), /*#__PURE__*/React.createElement("p", {
+    className: "md-lead"
+  }, "\uB354 \uAC00\uAE4C\uC6B4 \uB9D0\uC774 \uC788\uC73C\uBA74 \uACE8\uB77C \uC8FC\uC138\uC694."), /*#__PURE__*/React.createElement("div", {
+    className: "md-words"
+  }, q.words.map(w => /*#__PURE__*/React.createElement("button", {
+    key: w,
+    className: 'md-w' + (word === w ? ' on' : ''),
+    style: {
+      background: q.bg
+    },
+    onClick: () => {
+      setWord(w);
+      setStep('who');
+    }
+  }, w, word === w && /*#__PURE__*/React.createElement("span", null, "\u2714"))), /*#__PURE__*/React.createElement("button", {
+    className: "md-w none",
+    onClick: () => {
+      setWord(null);
+      setStep('who');
+    }
+  }, "\uB9D0\uC740 \uC548 \uACE0\uB97C\uB798\uC694"))), step === 'who' && q && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+    className: "md-pv",
+    style: {
+      background: q.bg
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "md-face"
+  }, q.face), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, word || q.nm))), /*#__PURE__*/React.createElement("p", {
+    className: "md-lead"
+  }, /*#__PURE__*/React.createElement("b", null, "\uB204\uAC00 \uBCFC\uAE4C\uC694?")), /*#__PURE__*/React.createElement("div", {
+    className: "md-who"
+  }, /*#__PURE__*/React.createElement("button", {
+    className: 'md-rad' + (vis === 'me' ? ' on' : ''),
+    onClick: () => setVis('me')
+  }, /*#__PURE__*/React.createElement("i", null), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, "\uD83D\uDD12 \uB098\uB9CC \uBCF4\uAE30"), /*#__PURE__*/React.createElement("span", null, "\uC774 \uD3F0\uC5D0\uB9CC \uB0A8\uC544\uC694. \uC2DD\uAD6C\uB4E4\uC740 \uBAB0\uB77C\uC694."))), /*#__PURE__*/React.createElement("button", {
+    className: 'md-rad' + (vis === 'fam' ? ' on' : ''),
+    onClick: () => setVis('fam')
+  }, /*#__PURE__*/React.createElement("i", null), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, "\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 \uC624\uB298\uB9CC \uAC00\uC871\uC5D0\uAC8C \uBCF4\uC5EC\uC8FC\uAE30"), /*#__PURE__*/React.createElement("span", null, "\uC624\uB298 \uD558\uB8E8 \uB0B4 \uC774\uB984 \uBC11\uC5D0 \uBCF4\uC774\uACE0, \uB0B4\uC77C\uC774\uBA74 \uC0AC\uB77C\uC838\uC694.")))), /*#__PURE__*/React.createElement("p", {
+    className: "md-foot"
+  }, "\uB9C8\uC74C \uC0C9\uC740 \uC9C4\uB2E8\uC774 \uC544\uB2C8\uC5D0\uC694. \uBC14\uB00C\uBA74 \uC5B8\uC81C\uB4E0 \uACE0\uCE60 \uC218 \uC788\uC5B4\uC694.")), step === 'help' && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("p", {
+    className: "md-lead"
+  }, "\uB9C8\uC74C \uC0C9\uC740 \uC9C4\uB2E8 \uACB0\uACFC\uAC00 \uC544\uB2C8\uC5D0\uC694. \uD798\uB4E0 \uB9C8\uC74C\uC774 \uC774\uC5B4\uC9C0\uAC70\uB098 \uC7A0\xB7\uC2DD\uC0AC\xB7\uD558\uB8E8 \uC0DD\uD65C\uC774 \uC5B4\uB824\uC6B0\uBA74 \uB3C4\uC6C0\uC744 \uCCAD\uD574 \uBCF4\uC138\uC694. \uBAA8\uB450 24\uC2DC\uAC04\uC774\uC5D0\uC694."), /*#__PURE__*/React.createElement("div", {
+    className: "md-nums"
+  }, /*#__PURE__*/React.createElement("a", {
+    href: "tel:109"
+  }, /*#__PURE__*/React.createElement("span", null, "\uC790\uC0B4\uC608\uBC29 \uC0C1\uB2F4\uC804\uD654"), /*#__PURE__*/React.createElement("b", null, "109")), /*#__PURE__*/React.createElement("a", {
+    href: "tel:15770199"
+  }, /*#__PURE__*/React.createElement("span", null, "\uC815\uC2E0\uAC74\uAC15 \uC704\uAE30\uC0C1\uB2F4"), /*#__PURE__*/React.createElement("b", null, "1577-0199")), /*#__PURE__*/React.createElement("a", {
+    href: "tel:1388"
+  }, /*#__PURE__*/React.createElement("span", null, "\uCCAD\uC18C\uB144 \uC0C1\uB2F4 (9~24\uC138\xB7\uBD80\uBAA8)"), /*#__PURE__*/React.createElement("b", null, "1388"))), /*#__PURE__*/React.createElement("p", {
+    className: "md-foot"
+  }, "\uC774 \uD654\uBA74\uC740 \uB098\uC5D0\uAC8C\uB9CC \uBCF4\uC5EC\uC694. \uC2DD\uAD6C\uC5D0\uAC8C \uC54C\uB9BC\uC774 \uAC00\uC9C0 \uC54A\uC544\uC694.")));
+}
+
 /* ═══════════ 홈 ═══════════ */
 function HomeTab() {
   const C = useC();
@@ -4899,8 +5207,10 @@ function HomeTab() {
       className: "mini"
     }, "\uD83C\uDF82", ddayText(bd)), /*#__PURE__*/React.createElement("span", {
       className: "lb"
-    }, mine ? '내 스토리' : m.name));
-  })), wq && /*#__PURE__*/React.createElement(QHeroReplay, {
+    }, mine ? '내 스토리' : m.name), C.familyMood(m.id) && /*#__PURE__*/React.createElement(MoodChip, {
+      m: C.familyMood(m.id)
+    }));
+  })), /*#__PURE__*/React.createElement(MoodCard, null), wq && /*#__PURE__*/React.createElement(QHeroReplay, {
     wq: wq
   }), /*#__PURE__*/React.createElement(InstallCard, null), /*#__PURE__*/React.createElement(PushCard, null), askedMe.length > 0 && /*#__PURE__*/React.createElement("button", {
     className: "banner",
@@ -9591,8 +9901,19 @@ function App() {
     nreplies: [],
     polls: [],
     pvotes: [],
-    creacts: []
+    creacts: [],
+    moods: []
   });
+  /* 오늘 내 마음: '나만 보기'는 이 폰에만 (식구마다 따로 열쇠) */
+  const [moodOpen, setMoodOpen] = useState(null); // null 닫힘 · 'cells' · 'help'
+  const [localMood, setLocalMood] = useState(null);
+  useEffect(() => {
+    try {
+      setLocalMood(me ? JSON.parse(store.get('fz_mood_' + me) || 'null') : null);
+    } catch (e) {
+      setLocalMood(null);
+    }
+  }, [me]);
   const [noteView, setNoteView] = useState(null);
   /* 알림 지우기: 이 폰에서만 숨긴다 (지운 알림 열쇠들 + "이때까지 모두 지움") */
   const [notiHide, setNotiHide] = useState(() => {
@@ -9665,7 +9986,8 @@ function App() {
   }, [fontSize]);
   const loadAll = async () => {
     try {
-      const [ms, ps, rs, cs, ns, es, ls, qs, as, bk, pr, pk, nr, ny, pl, pv, cr] = await Promise.all([db.list('members', 'select=*&order=sort,created_at,id'), db.list('posts', 'select=*&order=happened_on.desc,created_at.desc,id'), db.list('reactions', 'select=post_id,member_id,emoji,created_at&order=created_at,post_id,member_id,emoji'), db.list('comments', 'select=*&order=created_at,id'), db.list('notes', 'select=*&order=created_at,id'), db.list('events', 'select=*&order=event_date,id'), db.list('letters', 'select=*&order=created_at.desc,id'), db.list('questions', 'select=*&order=week_start.desc,id'), db.list('answers', 'select=*&order=created_at,id'), db.list('question_bank', 'select=*&order=created_at,id').catch(() => []), db.list('prayers', 'select=*&order=created_at.desc,id').catch(() => []), db.list('prayer_marks', 'select=*&order=created_at,prayer_id,member_id,day').catch(() => []), db.list('note_reacts', 'select=*&order=created_at,note_id,member_id').catch(() => []), db.list('note_replies', 'select=*&order=created_at,id').catch(() => []), db.list('polls', 'select=*&order=created_at.desc,id').catch(() => []), db.list('poll_votes', 'select=*&order=created_at,poll_id,member_id,opt').catch(() => []), db.list('comment_reacts', 'select=*&order=created_at,comment_id,member_id').catch(() => [])]);
+      const [ms, ps, rs, cs, ns, es, ls, qs, as, bk, pr, pk, nr, ny, pl, pv, cr, mo] = await Promise.all([db.list('members', 'select=*&order=sort,created_at,id'), db.list('posts', 'select=*&order=happened_on.desc,created_at.desc,id'), db.list('reactions', 'select=post_id,member_id,emoji,created_at&order=created_at,post_id,member_id,emoji'), db.list('comments', 'select=*&order=created_at,id'), db.list('notes', 'select=*&order=created_at,id'), db.list('events', 'select=*&order=event_date,id'), db.list('letters', 'select=*&order=created_at.desc,id'), db.list('questions', 'select=*&order=week_start.desc,id'), db.list('answers', 'select=*&order=created_at,id'), db.list('question_bank', 'select=*&order=created_at,id').catch(() => []), db.list('prayers', 'select=*&order=created_at.desc,id').catch(() => []), db.list('prayer_marks', 'select=*&order=created_at,prayer_id,member_id,day').catch(() => []), db.list('note_reacts', 'select=*&order=created_at,note_id,member_id').catch(() => []), db.list('note_replies', 'select=*&order=created_at,id').catch(() => []), db.list('polls', 'select=*&order=created_at.desc,id').catch(() => []), db.list('poll_votes', 'select=*&order=created_at,poll_id,member_id,opt').catch(() => []), db.list('comment_reacts', 'select=*&order=created_at,comment_id,member_id').catch(() => []), db.list('mood_checkins', `select=member_id,day,cell,word,updated_at&day=eq.${ymd()}&order=member_id`).catch(() => []) // 오늘 가족에게 보여 준 마음만
+      ]);
       if (!ms.length && !(await db.rpc('is_family'))) {
         leave('가족 암호가 바뀌었어요. 새 암호를 넣어 주세요.');
         return;
@@ -9691,7 +10013,8 @@ function App() {
         nreplies: ny,
         polls: pl,
         pvotes: pv,
-        creacts: cr
+        creacts: cr,
+        moods: mo
       });
       setLoaded(true);
       setLoadErr('');
@@ -10069,7 +10392,75 @@ function App() {
     })).sort((a, b) => b.t.localeCompare(a.t));
   }, [posts, D, me, prevSeen, notiHide]);
   const newCount = activity.filter(x => x.isNew).length;
+
+  /* 오늘 내 마음: 가족에게 보여 준 것(서버) > 나만 보기(이 폰) 순서로 내 마음을 찾는다 */
+  const todayKey = ymd();
+  const famMine = D.moods.find(x => x.member_id === me && x.day === todayKey);
+  const myMood = famMine ? {
+    cell: famMine.cell,
+    word: famMine.word,
+    vis: 'fam'
+  } : localMood && localMood.day === todayKey && MOOD[localMood.cell] ? {
+    ...localMood,
+    vis: 'me'
+  } : null;
+  const moodKey = 'fz_mood_' + me;
+  const saveMood = async ({
+    cell,
+    word,
+    vis
+  }) => {
+    const day = ymd();
+    if (vis === 'me') {
+      try {
+        if (famMine) await db.del('mood_checkins', `member_id=eq.${me}&day=eq.${day}`);
+      } catch (e) {
+        toast('가족에게 보인 마음을 거두지 못했어요: ' + e.message);
+        return false;
+      }
+      const v = {
+        day,
+        cell,
+        word: word || null
+      };
+      store.set(moodKey, JSON.stringify(v));
+      setLocalMood(v);
+      if (famMine) setD(d => ({
+        ...d,
+        moods: d.moods.filter(x => x.member_id !== me)
+      }));
+      toast('나만 볼 수 있게 저장했어요');
+      return true;
+    }
+    return write(async () => {
+      await db.upsert('mood_checkins', {
+        member_id: me,
+        day,
+        cell,
+        word: word || null,
+        updated_at: new Date().toISOString()
+      }, 'member_id,day');
+      store.del(moodKey);
+      setLocalMood(null);
+      db.del('mood_checkins', `member_id=eq.${me}&day=lt.${day}`).catch(() => {}); // 지난날 내 마음은 서버에 남기지 않는다
+    }, '오늘 내 마음을 가족에게 보여 줘요');
+  };
+  const clearMood = async () => {
+    store.del(moodKey);
+    setLocalMood(null);
+    if (famMine) return write(() => db.del('mood_checkins', `member_id=eq.${me}&day=eq.${ymd()}`), '오늘 마음을 지웠어요');
+    toast('오늘 마음을 지웠어요');
+    return true;
+  };
   const C = {
+    myMood,
+    saveMood,
+    clearMood,
+    openMood: s => setMoodOpen(s || 'cells'),
+    familyMood: id => {
+      const x = D.moods.find(m => m.member_id === id && m.day === todayKey);
+      return x && MOOD[x.cell] ? x : null;
+    },
     me,
     members: D.members,
     posts,
@@ -10733,6 +11124,10 @@ function App() {
   }), /*#__PURE__*/React.createElement(QuestionSheet, {
     q: question,
     onClose: () => setQuestion(null)
+  }), /*#__PURE__*/React.createElement(MoodSheet, {
+    open: !!moodOpen,
+    start: moodOpen,
+    onClose: () => setMoodOpen(null)
   }), /*#__PURE__*/React.createElement(MemberEdit, {
     m: memberEdit,
     onClose: () => setMemberEdit(null)

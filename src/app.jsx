@@ -1840,6 +1840,129 @@ function PollCompose({ open, onClose }) {
   );
 }
 
+/* ═══════════ 💛 오늘 내 마음 ═══════════
+   여덟 칸 = 네 줄 × 두 칸. 왼쪽 = 마음이 힘듦 / 오른쪽 = 마음이 좋음, 위 → 아래 = 기운 많음 → 적음.
+   칸마다 쉬운 말 5개 (모두 40개). 말 자리는 한국어 감정 단어 연구 점수(VA-KOR: 박인조·민경환 2005 외 3편)로 점검했다.
+   원래 예일 '무드 미터' 표의 단어 배치·이름은 쓰지 않는다 (두 축 생각만 빌림).
+   · 나만 보기 = 이 폰에만 저장 (서버에 올리지 않음)
+   · 오늘만 가족에게 = mood_checkins 표 (식구당 하루 한 줄, 서버가 오늘·어제 것만 보여 줌, 알림 없음, 백업에 넣지 않음)
+   · 진단처럼 보이지 않게: 점수·연속 기록·"안 골랐어요" 표시 없음. 힘든 칸이면 내 화면에만 '도움이 필요할 때' */
+const MOOD = {
+  r1: { nm: '화나요',   face: '😠', ds: '속이 확 끓어요',      c: '#E5574A', bg: '#FFCFC7', words: ['화나요', '짜증나요', '억울해요', '분해요', '무서워요'] },
+  y1: { nm: '신나요',   face: '🤩', ds: '날아갈 것 같아요',    c: '#E0A100', bg: '#FFE592', words: ['신나요', '설레요', '짜릿해요', '기뻐요', '즐거워요'] },
+  r2: { nm: '걱정돼요', face: '😟', ds: '마음이 조마조마해요', c: '#E5574A', bg: '#FFE2DD', words: ['걱정돼요', '긴장돼요', '초조해요', '불안해요', '속상해요'] },
+  y2: { nm: '행복해요', face: '😊', ds: '기분이 참 좋아요',    c: '#E0A100', bg: '#FFF4CF', words: ['행복해요', '반가워요', '뿌듯해요', '재밌어요', '감동했어요'] },
+  b1: { nm: '슬퍼요',   face: '😢', ds: '마음이 아파요',       c: '#4C7FE0', bg: '#E2EBFF', words: ['슬퍼요', '서운해요', '답답해요', '외로워요', '그리워요'] },
+  g1: { nm: '고마워요', face: '🥰', ds: '마음이 따뜻해요',     c: '#2F9E6B', bg: '#DDF3E7', words: ['고마워요', '감사해요', '따뜻해요', '든든해요', '다행이에요'] },
+  b2: { nm: '지쳤어요', face: '😩', ds: '기운이 하나도 없어요', c: '#4C7FE0', bg: '#CBDAFF', words: ['피곤해요', '지쳤어요', '힘이 없어요', '심심해요', '졸려요'] },
+  g2: { nm: '편안해요', face: '😌', ds: '조용하고 차분해요',    c: '#2F9E6B', bg: '#C4EAD4', words: ['편안해요', '느긋해요', '차분해요', '안심돼요', '포근해요'] }
+};
+const MOOD_ROWS = [['r1', 'y1'], ['r2', 'y2'], ['b1', 'g1'], ['b2', 'g2']];
+const moodHard = cell => cell && (cell[0] === 'r' || cell[0] === 'b');
+const moodWord = m => (m && (m.word || (MOOD[m.cell] || {}).nm)) || '';
+
+function MoodChip({ m }) {
+  const q = MOOD[m.cell]; if (!q) return null;
+  return <span className="md-chip" style={{ background: q.bg }}><i style={{ background: q.c }}/>{moodWord(m)}</span>;
+}
+
+function MoodCard() {
+  const C = useC(); const m = C.myMood;
+  if (!m) return (
+    <div className="md-card">
+      <div className="md-t"><span className="md-four"><i style={{ background: '#E0A100' }}/><i style={{ background: '#2F9E6B' }}/><i style={{ background: '#4C7FE0' }}/><i style={{ background: '#E5574A' }}/></span>오늘 마음은 어때요?</div>
+      <div className="md-s">어느 마음이든 괜찮아요. 안 골라도 돼요.</div>
+      <button className="btn primary block" onClick={() => C.openMood()}>💛 오늘 내 마음 고르기</button>
+    </div>
+  );
+  const q = MOOD[m.cell];
+  return (
+    <div className="md-card">
+      <div className="md-t">오늘 내 마음</div>
+      <div className="md-mine" style={{ background: q.bg }}>
+        <span className="md-face">{q.face}</span>
+        <div className="grow"><b>{moodWord(m)}</b><span>{m.vis === 'fam' ? '👨‍👩‍👧 오늘만 가족에게 보여요' : '🔒 나만 봐요'}</span></div>
+        <button className="md-edit" onClick={() => C.openMood()}>고치기</button>
+      </div>
+      {moodHard(m.cell) && (
+        <div className="md-help">마음이 무거운 날도 있어요. 혼자 버겁다면 믿을 수 있는 식구나 전문가와 이야기해 보세요.
+          <button onClick={() => C.openMood('help')}>도움이 필요할 때 ›</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function MoodSheet({ open, start, onClose }) {
+  const C = useC();
+  const [step, setStep] = useState('cells'); const [cell, setCell] = useState(null); const [word, setWord] = useState(null); const [vis, setVis] = useState('me');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const m = C.myMood;
+    setStep(start === 'help' ? 'help' : 'cells'); setCell(m ? m.cell : null); setWord(m ? m.word || null : null);
+    setVis('me');   // 가족에게 보여 주기는 매번 직접 고른다 (어제 고른 걸 이어받지 않음)
+  }, [open]);
+  const q = cell && MOOD[cell];
+  const save = async () => { if (busy) return; setBusy(true); const ok = await C.saveMood({ cell, word, vis }); setBusy(false); if (ok) onClose(); };
+  const remove = async () => { if (busy) return; setBusy(true); const ok = await C.clearMood(); setBusy(false); if (ok) onClose(); };
+  const back = step === 'words' ? () => setStep('cells') : step === 'who' ? () => setStep('words') : null;
+  return (
+    <Sheet open={open} onClose={onClose} title={step === 'help' ? '도움이 필요할 때' : '지금 내 마음'}
+      right={back ? <button className="md-back" onClick={back}>‹ 뒤로</button> : null}
+      footer={step === 'who' ? <button className="btn primary block" disabled={busy} onClick={save}>{vis === 'fam' ? '오늘만 가족에게 보여주기' : '나만 볼 수 있게 저장'}</button> : null}>
+      {step === 'cells' && (<>
+        <p className="md-lead">가장 가까운 칸을 눌러 주세요. 들어가서 말을 골라요.</p>
+        <div className="md-ax md-ax2"><span>마음이 힘들어요</span><span>마음이 좋아요</span></div>
+        <div className="md-ax">⬆ 기운이 많아요</div>
+        <div className="md-grid">
+          {MOOD_ROWS.map((r, i) => (
+            <React.Fragment key={i}>
+              {i === 2 && <div className="md-mid"/>}
+              {r.map(k => { const x = MOOD[k]; return (
+                <button key={k} className={'md-cell' + (cell === k ? ' on' : '')} style={{ background: x.bg }} onClick={() => { if (cell !== k) setWord(null); setCell(k); setStep('words'); }}>
+                  <span className="md-h"><span className="md-face">{x.face}</span><b>{x.nm}</b><span className="md-go">›</span></span>
+                  <span className="md-peek">{x.words.map(w => <span key={w}>{w}</span>)}</span>
+                </button>); })}
+            </React.Fragment>
+          ))}
+        </div>
+        <div className="md-ax">⬇ 기운이 적어요</div>
+        <div className="md-links">
+          <button onClick={() => { onClose(); C.toast('괜찮아요. 다음에 골라도 돼요'); }}>잘 모르겠어요</button>
+          {C.myMood ? <button onClick={remove}>오늘 마음 지우기</button> : <button onClick={onClose}>지금은 건너뛰기</button>}
+        </div>
+      </>)}
+      {step === 'words' && q && (<>
+        <div className="md-pv" style={{ background: q.bg }}><span className="md-face">{q.face}</span><div><b>{q.nm}</b><span>{q.ds}</span></div></div>
+        <p className="md-lead">더 가까운 말이 있으면 골라 주세요.</p>
+        <div className="md-words">
+          {q.words.map(w => <button key={w} className={'md-w' + (word === w ? ' on' : '')} style={{ background: q.bg }} onClick={() => { setWord(w); setStep('who'); }}>{w}{word === w && <span>✔</span>}</button>)}
+          <button className="md-w none" onClick={() => { setWord(null); setStep('who'); }}>말은 안 고를래요</button>
+        </div>
+      </>)}
+      {step === 'who' && q && (<>
+        <div className="md-pv" style={{ background: q.bg }}><span className="md-face">{q.face}</span><div><b>{word || q.nm}</b></div></div>
+        <p className="md-lead"><b>누가 볼까요?</b></p>
+        <div className="md-who">
+          <button className={'md-rad' + (vis === 'me' ? ' on' : '')} onClick={() => setVis('me')}><i/><div><b>🔒 나만 보기</b><span>이 폰에만 남아요. 식구들은 몰라요.</span></div></button>
+          <button className={'md-rad' + (vis === 'fam' ? ' on' : '')} onClick={() => setVis('fam')}><i/><div><b>👨‍👩‍👧 오늘만 가족에게 보여주기</b><span>오늘 하루 내 이름 밑에 보이고, 내일이면 사라져요.</span></div></button>
+        </div>
+        <p className="md-foot">마음 색은 진단이 아니에요. 바뀌면 언제든 고칠 수 있어요.</p>
+      </>)}
+      {step === 'help' && (<>
+        <p className="md-lead">마음 색은 진단 결과가 아니에요. 힘든 마음이 이어지거나 잠·식사·하루 생활이 어려우면 도움을 청해 보세요. 모두 24시간이에요.</p>
+        <div className="md-nums">
+          <a href="tel:109"><span>자살예방 상담전화</span><b>109</b></a>
+          <a href="tel:15770199"><span>정신건강 위기상담</span><b>1577-0199</b></a>
+          <a href="tel:1388"><span>청소년 상담 (9~24세·부모)</span><b>1388</b></a>
+        </div>
+        <p className="md-foot">이 화면은 나에게만 보여요. 식구에게 알림이 가지 않아요.</p>
+      </>)}
+    </Sheet>
+  );
+}
+
 /* ═══════════ 홈 ═══════════ */
 function HomeTab() {
   const C = useC(); const today = ymd();
@@ -1899,10 +2022,12 @@ function HomeTab() {
               {mine && !has && <span className="addp"><LIcon name="plus" size={13} sw={3}/></span>}
               {bd !== null && bd <= 7 && !(mine && !has) && <span className="mini">🎂{ddayText(bd)}</span>}
               <span className="lb">{mine ? '내 스토리' : m.name}</span>
+              {C.familyMood(m.id) && <MoodChip m={C.familyMood(m.id)}/>}
             </button>
           );
         })}
       </div>
+      <MoodCard/>
       {wq && <QHeroReplay wq={wq}/>}
       <InstallCard/>
       <PushCard/>
@@ -3539,7 +3664,11 @@ function App() {
   const [loaded, setLoaded] = useState(false); const [loadErr, setLoadErr] = useState('');
   const [tab, setTab] = useState('home');
   const [toastMsg, setToastMsg] = useState('');
-  const [D, setD] = useState({ members: [], posts: [], reactions: [], comments: [], notes: [], events: [], letters: [], questions: [], answers: [], bank: [], prayers: [], pmarks: [], nreacts: [], nreplies: [], polls: [], pvotes: [], creacts: [] });
+  const [D, setD] = useState({ members: [], posts: [], reactions: [], comments: [], notes: [], events: [], letters: [], questions: [], answers: [], bank: [], prayers: [], pmarks: [], nreacts: [], nreplies: [], polls: [], pvotes: [], creacts: [], moods: [] });
+  /* 오늘 내 마음: '나만 보기'는 이 폰에만 (식구마다 따로 열쇠) */
+  const [moodOpen, setMoodOpen] = useState(null);   // null 닫힘 · 'cells' · 'help'
+  const [localMood, setLocalMood] = useState(null);
+  useEffect(() => { try { setLocalMood(me ? JSON.parse(store.get('fz_mood_' + me) || 'null') : null); } catch (e) { setLocalMood(null); } }, [me]);
   const [noteView, setNoteView] = useState(null);
   /* 알림 지우기: 이 폰에서만 숨긴다 (지운 알림 열쇠들 + "이때까지 모두 지움") */
   const [notiHide, setNotiHide] = useState(() => { try { const j = JSON.parse(store.get('fz_noti_hide') || '{}'); return { keys: j.keys || [], before: j.before || '' }; } catch (e) { return { keys: [], before: '' }; } });
@@ -3563,7 +3692,7 @@ function App() {
 
   const loadAll = async () => {
     try {
-      const [ms, ps, rs, cs, ns, es, ls, qs, as, bk, pr, pk, nr, ny, pl, pv, cr] = await Promise.all([
+      const [ms, ps, rs, cs, ns, es, ls, qs, as, bk, pr, pk, nr, ny, pl, pv, cr, mo] = await Promise.all([
         db.list('members', 'select=*&order=sort,created_at,id'),
         db.list('posts', 'select=*&order=happened_on.desc,created_at.desc,id'),
         db.list('reactions', 'select=post_id,member_id,emoji,created_at&order=created_at,post_id,member_id,emoji'),
@@ -3580,10 +3709,11 @@ function App() {
         db.list('note_replies', 'select=*&order=created_at,id').catch(() => []),
         db.list('polls', 'select=*&order=created_at.desc,id').catch(() => []),
         db.list('poll_votes', 'select=*&order=created_at,poll_id,member_id,opt').catch(() => []),
-        db.list('comment_reacts', 'select=*&order=created_at,comment_id,member_id').catch(() => [])
+        db.list('comment_reacts', 'select=*&order=created_at,comment_id,member_id').catch(() => []),
+        db.list('mood_checkins', `select=member_id,day,cell,word,updated_at&day=eq.${ymd()}&order=member_id`).catch(() => [])   // 오늘 가족에게 보여 준 마음만
       ]);
       if (!ms.length && !(await db.rpc('is_family'))) { leave('가족 암호가 바뀌었어요. 새 암호를 넣어 주세요.'); return; }
-      setD({ members: ms, posts: ps.map(p => ({ ...p, tagged: p.tagged || [], photos: photosOf(p) })), reactions: rs, comments: cs, notes: ns, events: es, letters: ls, questions: qs, answers: as, bank: bk, prayers: pr, pmarks: pk, nreacts: nr, nreplies: ny, polls: pl, pvotes: pv, creacts: cr });
+      setD({ members: ms, posts: ps.map(p => ({ ...p, tagged: p.tagged || [], photos: photosOf(p) })), reactions: rs, comments: cs, notes: ns, events: es, letters: ls, questions: qs, answers: as, bank: bk, prayers: pr, pmarks: pk, nreacts: nr, nreplies: ny, polls: pl, pvotes: pv, creacts: cr, moods: mo });
       setLoaded(true); setLoadErr('');
       return { ms, qs };
     } catch (e) { setLoadErr(navigator.onLine === false ? '인터넷이 끊겨 있어요' : e.message); toast(navigator.onLine === false ? '인터넷 연결을 확인해 주세요' : '가족 공간을 읽지 못했어요: ' + e.message); }
@@ -3697,7 +3827,35 @@ function App() {
   }, [posts, D, me, prevSeen, notiHide]);
   const newCount = activity.filter(x => x.isNew).length;
 
+  /* 오늘 내 마음: 가족에게 보여 준 것(서버) > 나만 보기(이 폰) 순서로 내 마음을 찾는다 */
+  const todayKey = ymd();
+  const famMine = D.moods.find(x => x.member_id === me && x.day === todayKey);
+  const myMood = famMine ? { cell: famMine.cell, word: famMine.word, vis: 'fam' } : (localMood && localMood.day === todayKey && MOOD[localMood.cell] ? { ...localMood, vis: 'me' } : null);
+  const moodKey = 'fz_mood_' + me;
+  const saveMood = async ({ cell, word, vis }) => {
+    const day = ymd();
+    if (vis === 'me') {
+      try { if (famMine) await db.del('mood_checkins', `member_id=eq.${me}&day=eq.${day}`); }
+      catch (e) { toast('가족에게 보인 마음을 거두지 못했어요: ' + e.message); return false; }
+      const v = { day, cell, word: word || null }; store.set(moodKey, JSON.stringify(v)); setLocalMood(v);
+      if (famMine) setD(d => ({ ...d, moods: d.moods.filter(x => x.member_id !== me) }));
+      toast('나만 볼 수 있게 저장했어요'); return true;
+    }
+    return write(async () => {
+      await db.upsert('mood_checkins', { member_id: me, day, cell, word: word || null, updated_at: new Date().toISOString() }, 'member_id,day');
+      store.del(moodKey); setLocalMood(null);
+      db.del('mood_checkins', `member_id=eq.${me}&day=lt.${day}`).catch(() => {});   // 지난날 내 마음은 서버에 남기지 않는다
+    }, '오늘 내 마음을 가족에게 보여 줘요');
+  };
+  const clearMood = async () => {
+    store.del(moodKey); setLocalMood(null);
+    if (famMine) return write(() => db.del('mood_checkins', `member_id=eq.${me}&day=eq.${ymd()}`), '오늘 마음을 지웠어요');
+    toast('오늘 마음을 지웠어요'); return true;
+  };
+
   const C = {
+    myMood, saveMood, clearMood, openMood: s => setMoodOpen(s || 'cells'),
+    familyMood: id => { const x = D.moods.find(m => m.member_id === id && m.day === todayKey); return x && MOOD[x.cell] ? x : null; },
     me, members: D.members, posts, comments: D.comments, notes: D.notes, letters: D.letters, questions: D.questions, answers: D.answers,
     allEvents, getM, unread, weekQ, activity, speaking, fontSize, bank: D.bank,
     likesOf: id => likesMap[id] || [], reactsOf: id => reactMap[id] || [], myReact: id => ((reactMap[id] || []).find(r => r.member_id === me) || {}).emoji || null, commentsOf: id => cmtMap[id] || [],
@@ -3905,6 +4063,7 @@ function App() {
       <LetterCompose cfg={letterCfg} onClose={() => setLetterCfg(null)}/>
       <LetterView l={letterView} onClose={() => setLetterView(null)}/>
       <QuestionSheet q={question} onClose={() => setQuestion(null)}/>
+      <MoodSheet open={!!moodOpen} start={moodOpen} onClose={() => setMoodOpen(null)}/>
       <MemberEdit m={memberEdit} onClose={() => setMemberEdit(null)}/>
       <SettingsSheet open={settings} onClose={() => setSettings(false)}/>
       <AdminSheet open={admin} onClose={() => setAdmin(false)}/>
