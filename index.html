@@ -127,18 +127,15 @@
   .md-go{margin-left:auto;font-size:1.3rem;color:#8a837b;font-weight:700}
   .md-peek{display:flex;flex-wrap:wrap;gap:3px 4px;margin-top:6px;font-size:.76rem;color:#4d463f;line-height:1.4}
   .md-peek span{white-space:nowrap;background:rgba(255,255,255,.55);border-radius:8px;padding:1px 6px}
-  .md-links{display:flex;justify-content:space-between;margin-top:6px}
-  .md-links button{min-height:44px;color:#6d665e;font-size:.92rem;padding:0 4px}
+  .md-acts{display:flex;gap:10px;margin-top:10px}
+  .md-acts .btn{flex:1}
+  .md-acts.one .btn{flex:1}
+  .md-del{color:#C0392B}
   .md-pv{display:flex;align-items:center;gap:12px;border-radius:16px;padding:10px 14px;margin:0 0 12px}
   .md-pv b{display:block;font-size:1.1rem}.md-pv div span{font-size:.82rem;color:#5a524b}
   .md-words{display:flex;flex-direction:column;gap:8px}
   .md-w{min-height:54px;border-radius:16px;font-size:1.05rem;font-weight:700;display:flex;align-items:center;justify-content:space-between;padding:0 16px;border:2.5px solid transparent;text-align:left;color:#2a1d1a}
   .md-w.on{border-color:#2a1d1a} .md-w.none{background:#F3F1EE;color:#5c5853;font-weight:500}
-  .md-who{display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
-  .md-rad{min-height:62px;border-radius:16px;background:#F6F4F1;display:flex;align-items:center;gap:12px;padding:8px 14px;text-align:left;border:2.5px solid transparent;color:#2a1d1a}
-  .md-rad i{width:24px;height:24px;border-radius:50%;border:2.5px solid #b9b2a9;flex-shrink:0;display:flex;align-items:center;justify-content:center}
-  .md-rad.on{border-color:#2a1d1a;background:#fff} .md-rad.on i{border-color:#2a1d1a} .md-rad.on i::after{content:'';width:12px;height:12px;border-radius:50%;background:#2a1d1a}
-  .md-rad b{display:block;font-size:1rem}.md-rad span{font-size:.82rem;color:#6d665e}
   .md-foot{font-size:.8rem;color:#8a837b;text-align:center;margin:8px 0 0}
   .md-nums{display:flex;flex-direction:column;gap:8px;margin:8px 0 12px}
   .md-nums a{display:flex;align-items:center;justify-content:space-between;min-height:56px;border-radius:16px;background:#F6F4F1;padding:0 14px;color:inherit;text-decoration:none}
@@ -671,6 +668,6 @@
   /* 10초가 지나도 화면이 안 뜨면 (인터넷 끊김·느림) 안내 */
   setTimeout(function () { var h = document.getElementById('boot-hint'); if (h) h.innerHTML = '화면이 안 열려요. <b>인터넷 연결</b>을 확인한 뒤<br><button onclick="location.reload()" style="margin-top:10px;padding:10px 18px;border-radius:12px;border:0;background:#1a1a1a;color:#fff;font-size:1rem">다시 열기</button>'; }, 10000);
 </script>
-<script src="app.js?v=b55a38e2"></script>
+<script src="app.js?v=d6f75520"></script>
 </body>
 </html>

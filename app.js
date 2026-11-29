@@ -4758,8 +4758,8 @@ function PollCompose({
    여덟 칸 = 네 줄 × 두 칸. 왼쪽 = 마음이 힘듦 / 오른쪽 = 마음이 좋음, 위 → 아래 = 기운 많음 → 적음.
    칸마다 쉬운 말 5개 (모두 40개). 말 자리는 한국어 감정 단어 연구 점수(VA-KOR: 박인조·민경환 2005 외 3편)로 점검했다.
    원래 예일 '무드 미터' 표의 단어 배치·이름은 쓰지 않는다 (두 축 생각만 빌림).
-   · 나만 보기 = 이 폰에만 저장 (서버에 올리지 않음)
-   · 오늘만 가족에게 = mood_checkins 표 (식구당 하루 한 줄, 서버가 오늘·어제 것만 보여 줌, 알림 없음, 백업에 넣지 않음)
+   · 고른 마음은 오늘 하루 식구들에게 보인다 = mood_checkins 표 (식구당 하루 한 줄, 서버가 오늘·어제 것만 보여 줌, 알림 없음, 백업에 넣지 않음)
+     ('나만 보기'는 2026-11-29 운영자 요청으로 뺐다 — 의미가 없어서)
    · 진단처럼 보이지 않게: 점수·연속 기록·"안 골랐어요" 표시 없음. 힘든 칸이면 내 화면에만 '도움이 필요할 때' */
 const MOOD = {
   r1: {
@@ -4891,7 +4891,7 @@ function MoodCard() {
     className: "md-face"
   }, q.face), /*#__PURE__*/React.createElement("div", {
     className: "grow"
-  }, /*#__PURE__*/React.createElement("b", null, moodWord(m)), /*#__PURE__*/React.createElement("span", null, m.vis === 'fam' ? '👨‍👩‍👧 오늘만 가족에게 보여요' : '🔒 나만 봐요')), /*#__PURE__*/React.createElement("button", {
+  }, /*#__PURE__*/React.createElement("b", null, moodWord(m)), /*#__PURE__*/React.createElement("span", null, "\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 \uC624\uB298 \uD558\uB8E8 \uC2DD\uAD6C\uB4E4\uC5D0\uAC8C \uBCF4\uC5EC\uC694")), /*#__PURE__*/React.createElement("button", {
     className: "md-edit",
     onClick: () => C.openMood()
   }, "\uACE0\uCE58\uAE30")), moodHard(m.cell) && /*#__PURE__*/React.createElement("div", {
@@ -4909,7 +4909,6 @@ function MoodSheet({
   const [step, setStep] = useState('cells');
   const [cell, setCell] = useState(null);
   const [word, setWord] = useState(null);
-  const [vis, setVis] = useState('me');
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     if (!open) return;
@@ -4917,16 +4916,16 @@ function MoodSheet({
     setStep(start === 'help' ? 'help' : 'cells');
     setCell(m ? m.cell : null);
     setWord(m ? m.word || null : null);
-    setVis('me'); // 가족에게 보여 주기는 매번 직접 고른다 (어제 고른 걸 이어받지 않음)
   }, [open]);
   const q = cell && MOOD[cell];
-  const save = async () => {
+  /* 말을 누르면 바로 저장 (오늘 하루 식구들에게 보임) */
+  const pick = async w => {
     if (busy) return;
+    setWord(w);
     setBusy(true);
     const ok = await C.saveMood({
       cell,
-      word,
-      vis
+      word: w
     });
     setBusy(false);
     if (ok) onClose();
@@ -4938,20 +4937,14 @@ function MoodSheet({
     setBusy(false);
     if (ok) onClose();
   };
-  const back = step === 'words' ? () => setStep('cells') : step === 'who' ? () => setStep('words') : null;
   return /*#__PURE__*/React.createElement(Sheet, {
     open: open,
     onClose: onClose,
     title: step === 'help' ? '도움이 필요할 때' : '지금 내 마음',
-    right: back ? /*#__PURE__*/React.createElement("button", {
+    right: step === 'words' ? /*#__PURE__*/React.createElement("button", {
       className: "md-back",
-      onClick: back
-    }, "\u2039 \uB4A4\uB85C") : null,
-    footer: step === 'who' ? /*#__PURE__*/React.createElement("button", {
-      className: "btn primary block",
-      disabled: busy,
-      onClick: save
-    }, vis === 'fam' ? '오늘만 가족에게 보여주기' : '나만 볼 수 있게 저장') : null
+      onClick: () => setStep('cells')
+    }, "\u2039 \uB4A4\uB85C") : null
   }, step === 'cells' && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("p", {
     className: "md-lead"
   }, "\uAC00\uC7A5 \uAC00\uAE4C\uC6B4 \uCE78\uC744 \uB20C\uB7EC \uC8FC\uC138\uC694. \uB4E4\uC5B4\uAC00\uC11C \uB9D0\uC744 \uACE8\uB77C\uC694."), /*#__PURE__*/React.createElement("div", {
@@ -4991,17 +4984,21 @@ function MoodSheet({
   })))), /*#__PURE__*/React.createElement("div", {
     className: "md-ax"
   }, "\u2B07 \uAE30\uC6B4\uC774 \uC801\uC5B4\uC694"), /*#__PURE__*/React.createElement("div", {
-    className: "md-links"
-  }, /*#__PURE__*/React.createElement("button", {
+    className: "md-acts"
+  }, C.myMood ? /*#__PURE__*/React.createElement("button", {
+    className: "btn soft md-del",
+    disabled: busy,
+    onClick: remove
+  }, "\uC624\uB298 \uB9C8\uC74C \uC9C0\uC6B0\uAE30") : /*#__PURE__*/React.createElement("button", {
+    className: "btn soft",
     onClick: () => {
       onClose();
       C.toast('괜찮아요. 다음에 골라도 돼요');
     }
-  }, "\uC798 \uBAA8\uB974\uACA0\uC5B4\uC694"), C.myMood ? /*#__PURE__*/React.createElement("button", {
-    onClick: remove
-  }, "\uC624\uB298 \uB9C8\uC74C \uC9C0\uC6B0\uAE30") : /*#__PURE__*/React.createElement("button", {
+  }, "\uC798 \uBAA8\uB974\uACA0\uC5B4\uC694"), /*#__PURE__*/React.createElement("button", {
+    className: "btn primary",
     onClick: onClose
-  }, "\uC9C0\uAE08\uC740 \uAC74\uB108\uB6F0\uAE30"))), step === 'words' && q && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+  }, "\uB2EB\uAE30"))), step === 'words' && q && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
     className: "md-pv",
     style: {
       background: q.bg
@@ -5010,44 +5007,23 @@ function MoodSheet({
     className: "md-face"
   }, q.face), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, q.nm), /*#__PURE__*/React.createElement("span", null, q.ds))), /*#__PURE__*/React.createElement("p", {
     className: "md-lead"
-  }, "\uB354 \uAC00\uAE4C\uC6B4 \uB9D0\uC774 \uC788\uC73C\uBA74 \uACE8\uB77C \uC8FC\uC138\uC694."), /*#__PURE__*/React.createElement("div", {
+  }, "\uB354 \uAC00\uAE4C\uC6B4 \uB9D0\uC744 \uACE8\uB77C \uC8FC\uC138\uC694. \uACE0\uB974\uBA74 \uC624\uB298 \uD558\uB8E8 \uC2DD\uAD6C\uB4E4\uC5D0\uAC8C \uBCF4\uC5EC\uC694."), /*#__PURE__*/React.createElement("div", {
     className: "md-words"
   }, q.words.map(w => /*#__PURE__*/React.createElement("button", {
     key: w,
+    disabled: busy,
     className: 'md-w' + (word === w ? ' on' : ''),
     style: {
       background: q.bg
     },
-    onClick: () => {
-      setWord(w);
-      setStep('who');
-    }
+    onClick: () => pick(w)
   }, w, word === w && /*#__PURE__*/React.createElement("span", null, "\u2714"))), /*#__PURE__*/React.createElement("button", {
     className: "md-w none",
-    onClick: () => {
-      setWord(null);
-      setStep('who');
-    }
-  }, "\uB9D0\uC740 \uC548 \uACE0\uB97C\uB798\uC694"))), step === 'who' && q && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
-    className: "md-pv",
-    style: {
-      background: q.bg
-    }
-  }, /*#__PURE__*/React.createElement("span", {
-    className: "md-face"
-  }, q.face), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, word || q.nm))), /*#__PURE__*/React.createElement("p", {
-    className: "md-lead"
-  }, /*#__PURE__*/React.createElement("b", null, "\uB204\uAC00 \uBCFC\uAE4C\uC694?")), /*#__PURE__*/React.createElement("div", {
-    className: "md-who"
-  }, /*#__PURE__*/React.createElement("button", {
-    className: 'md-rad' + (vis === 'me' ? ' on' : ''),
-    onClick: () => setVis('me')
-  }, /*#__PURE__*/React.createElement("i", null), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, "\uD83D\uDD12 \uB098\uB9CC \uBCF4\uAE30"), /*#__PURE__*/React.createElement("span", null, "\uC774 \uD3F0\uC5D0\uB9CC \uB0A8\uC544\uC694. \uC2DD\uAD6C\uB4E4\uC740 \uBAB0\uB77C\uC694."))), /*#__PURE__*/React.createElement("button", {
-    className: 'md-rad' + (vis === 'fam' ? ' on' : ''),
-    onClick: () => setVis('fam')
-  }, /*#__PURE__*/React.createElement("i", null), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, "\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 \uC624\uB298\uB9CC \uAC00\uC871\uC5D0\uAC8C \uBCF4\uC5EC\uC8FC\uAE30"), /*#__PURE__*/React.createElement("span", null, "\uC624\uB298 \uD558\uB8E8 \uB0B4 \uC774\uB984 \uBC11\uC5D0 \uBCF4\uC774\uACE0, \uB0B4\uC77C\uC774\uBA74 \uC0AC\uB77C\uC838\uC694.")))), /*#__PURE__*/React.createElement("p", {
+    disabled: busy,
+    onClick: () => pick(null)
+  }, "\uB9D0\uC740 \uC548 \uACE0\uB97C\uB798\uC694 (", q.nm, ")")), /*#__PURE__*/React.createElement("p", {
     className: "md-foot"
-  }, "\uB9C8\uC74C \uC0C9\uC740 \uC9C4\uB2E8\uC774 \uC544\uB2C8\uC5D0\uC694. \uBC14\uB00C\uBA74 \uC5B8\uC81C\uB4E0 \uACE0\uCE60 \uC218 \uC788\uC5B4\uC694.")), step === 'help' && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("p", {
+  }, "\uB9C8\uC74C \uC0C9\uC740 \uC9C4\uB2E8\uC774 \uC544\uB2C8\uC5D0\uC694. \uB0B4\uC77C\uC774\uBA74 \uC0AC\uB77C\uC9C0\uACE0, \uBC14\uB00C\uBA74 \uC5B8\uC81C\uB4E0 \uACE0\uCE60 \uC218 \uC788\uC5B4\uC694.")), step === 'help' && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("p", {
     className: "md-lead"
   }, "\uB9C8\uC74C \uC0C9\uC740 \uC9C4\uB2E8 \uACB0\uACFC\uAC00 \uC544\uB2C8\uC5D0\uC694. \uD798\uB4E0 \uB9C8\uC74C\uC774 \uC774\uC5B4\uC9C0\uAC70\uB098 \uC7A0\xB7\uC2DD\uC0AC\xB7\uD558\uB8E8 \uC0DD\uD65C\uC774 \uC5B4\uB824\uC6B0\uBA74 \uB3C4\uC6C0\uC744 \uCCAD\uD574 \uBCF4\uC138\uC694. \uBAA8\uB450 24\uC2DC\uAC04\uC774\uC5D0\uC694."), /*#__PURE__*/React.createElement("div", {
     className: "md-nums"
@@ -5059,7 +5035,12 @@ function MoodSheet({
     href: "tel:1388"
   }, /*#__PURE__*/React.createElement("span", null, "\uCCAD\uC18C\uB144 \uC0C1\uB2F4 (9~24\uC138\xB7\uBD80\uBAA8)"), /*#__PURE__*/React.createElement("b", null, "1388"))), /*#__PURE__*/React.createElement("p", {
     className: "md-foot"
-  }, "\uC774 \uD654\uBA74\uC740 \uB098\uC5D0\uAC8C\uB9CC \uBCF4\uC5EC\uC694. \uC2DD\uAD6C\uC5D0\uAC8C \uC54C\uB9BC\uC774 \uAC00\uC9C0 \uC54A\uC544\uC694.")));
+  }, "\uC774 \uD654\uBA74\uC740 \uB098\uC5D0\uAC8C\uB9CC \uBCF4\uC5EC\uC694. \uC2DD\uAD6C\uC5D0\uAC8C \uC54C\uB9BC\uC774 \uAC00\uC9C0 \uC54A\uC544\uC694."), /*#__PURE__*/React.createElement("div", {
+    className: "md-acts one"
+  }, /*#__PURE__*/React.createElement("button", {
+    className: "btn primary",
+    onClick: onClose
+  }, "\uB2EB\uAE30"))));
 }
 
 /* ═══════════ 홈 ═══════════ */
@@ -9904,16 +9885,10 @@ function App() {
     creacts: [],
     moods: []
   });
-  /* 오늘 내 마음: '나만 보기'는 이 폰에만 (식구마다 따로 열쇠) */
-  const [moodOpen, setMoodOpen] = useState(null); // null 닫힘 · 'cells' · 'help'
-  const [localMood, setLocalMood] = useState(null);
+  const [moodOpen, setMoodOpen] = useState(null); // 오늘 내 마음 창: null 닫힘 · 'cells' · 'help'
   useEffect(() => {
-    try {
-      setLocalMood(me ? JSON.parse(store.get('fz_mood_' + me) || 'null') : null);
-    } catch (e) {
-      setLocalMood(null);
-    }
-  }, [me]);
+    if (me) store.del('fz_mood_' + me);
+  }, [me]); // 예전 '나만 보기' 흔적 지우기
   const [noteView, setNoteView] = useState(null);
   /* 알림 지우기: 이 폰에서만 숨긴다 (지운 알림 열쇠들 + "이때까지 모두 지움") */
   const [notiHide, setNotiHide] = useState(() => {
@@ -10393,45 +10368,18 @@ function App() {
   }, [posts, D, me, prevSeen, notiHide]);
   const newCount = activity.filter(x => x.isNew).length;
 
-  /* 오늘 내 마음: 가족에게 보여 준 것(서버) > 나만 보기(이 폰) 순서로 내 마음을 찾는다 */
+  /* 오늘 내 마음 (서버 mood_checkins, 오늘 것) */
   const todayKey = ymd();
   const famMine = D.moods.find(x => x.member_id === me && x.day === todayKey);
-  const myMood = famMine ? {
+  const myMood = famMine && MOOD[famMine.cell] ? {
     cell: famMine.cell,
-    word: famMine.word,
-    vis: 'fam'
-  } : localMood && localMood.day === todayKey && MOOD[localMood.cell] ? {
-    ...localMood,
-    vis: 'me'
+    word: famMine.word
   } : null;
-  const moodKey = 'fz_mood_' + me;
-  const saveMood = async ({
+  const saveMood = ({
     cell,
-    word,
-    vis
+    word
   }) => {
     const day = ymd();
-    if (vis === 'me') {
-      try {
-        if (famMine) await db.del('mood_checkins', `member_id=eq.${me}&day=eq.${day}`);
-      } catch (e) {
-        toast('가족에게 보인 마음을 거두지 못했어요: ' + e.message);
-        return false;
-      }
-      const v = {
-        day,
-        cell,
-        word: word || null
-      };
-      store.set(moodKey, JSON.stringify(v));
-      setLocalMood(v);
-      if (famMine) setD(d => ({
-        ...d,
-        moods: d.moods.filter(x => x.member_id !== me)
-      }));
-      toast('나만 볼 수 있게 저장했어요');
-      return true;
-    }
     return write(async () => {
       await db.upsert('mood_checkins', {
         member_id: me,
@@ -10440,18 +10388,9 @@ function App() {
         word: word || null,
         updated_at: new Date().toISOString()
       }, 'member_id,day');
-      store.del(moodKey);
-      setLocalMood(null);
-      db.del('mood_checkins', `member_id=eq.${me}&day=lt.${day}`).catch(() => {}); // 지난날 내 마음은 서버에 남기지 않는다
-    }, '오늘 내 마음을 가족에게 보여 줘요');
+    }, '오늘 내 마음을 식구들에게 보여 줘요');
   };
-  const clearMood = async () => {
-    store.del(moodKey);
-    setLocalMood(null);
-    if (famMine) return write(() => db.del('mood_checkins', `member_id=eq.${me}&day=eq.${ymd()}`), '오늘 마음을 지웠어요');
-    toast('오늘 마음을 지웠어요');
-    return true;
-  };
+  const clearMood = () => famMine ? write(() => db.del('mood_checkins', `member_id=eq.${me}&day=eq.${ymd()}`), '오늘 마음을 지웠어요') : Promise.resolve(true);
   const C = {
     myMood,
     saveMood,
