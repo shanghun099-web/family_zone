@@ -4754,293 +4754,202 @@ function PollCompose({
   })));
 }
 
-/* ═══════════ 💛 오늘 내 마음 ═══════════
-   여덟 칸 = 네 줄 × 두 칸. 왼쪽 = 마음이 힘듦 / 오른쪽 = 마음이 좋음, 위 → 아래 = 기운 많음 → 적음.
-   칸마다 쉬운 말 5개 (모두 40개). 말 자리는 한국어 감정 단어 연구 점수(VA-KOR: 박인조·민경환 2005 외 3편)로 점검했다.
-   원래 예일 '무드 미터' 표의 단어 배치·이름은 쓰지 않는다 (두 축 생각만 빌림).
-   · 고른 마음은 오늘 하루 식구들에게 보인다 = mood_checkins 표 (식구당 하루 한 줄, 서버가 오늘·어제 것만 보여 줌, 알림 없음, 백업에 넣지 않음)
-     ('나만 보기'는 2026-11-29 운영자 요청으로 뺐다 — 의미가 없어서)
-   · 진단처럼 보이지 않게: 점수·연속 기록·"안 골랐어요" 표시 없음. 힘든 칸이면 내 화면에만 '도움이 필요할 때' */
-const MOOD = {
-  r1: {
-    nm: '화나요',
-    face: '😠',
-    ds: '속이 확 끓어요',
-    c: '#E5574A',
-    bg: '#FFCFC7',
-    words: ['화나요', '짜증나요', '억울해요', '분해요', '무서워요']
-  },
-  y1: {
-    nm: '신나요',
-    face: '🤩',
-    ds: '날아갈 것 같아요',
-    c: '#E0A100',
-    bg: '#FFE592',
-    words: ['신나요', '설레요', '짜릿해요', '기뻐요', '즐거워요']
-  },
-  r2: {
-    nm: '걱정돼요',
-    face: '😟',
-    ds: '마음이 조마조마해요',
-    c: '#E5574A',
-    bg: '#FFE2DD',
-    words: ['걱정돼요', '긴장돼요', '초조해요', '불안해요', '속상해요']
-  },
-  y2: {
-    nm: '행복해요',
-    face: '😊',
-    ds: '기분이 참 좋아요',
-    c: '#E0A100',
-    bg: '#FFF4CF',
-    words: ['행복해요', '반가워요', '뿌듯해요', '재밌어요', '감동했어요']
-  },
-  b1: {
-    nm: '슬퍼요',
-    face: '😢',
-    ds: '마음이 아파요',
-    c: '#4C7FE0',
-    bg: '#E2EBFF',
-    words: ['슬퍼요', '서운해요', '답답해요', '외로워요', '그리워요']
-  },
-  g1: {
-    nm: '고마워요',
-    face: '🥰',
-    ds: '마음이 따뜻해요',
-    c: '#2F9E6B',
-    bg: '#DDF3E7',
-    words: ['고마워요', '감사해요', '따뜻해요', '든든해요', '다행이에요']
-  },
-  b2: {
-    nm: '지쳤어요',
-    face: '😩',
-    ds: '기운이 하나도 없어요',
-    c: '#4C7FE0',
-    bg: '#CBDAFF',
-    words: ['피곤해요', '지쳤어요', '힘이 없어요', '심심해요', '졸려요']
-  },
-  g2: {
-    nm: '편안해요',
-    face: '😌',
-    ds: '조용하고 차분해요',
-    c: '#2F9E6B',
-    bg: '#C4EAD4',
-    words: ['편안해요', '느긋해요', '차분해요', '안심돼요', '포근해요']
-  }
-};
-const MOOD_ROWS = [['r1', 'y1'], ['r2', 'y2'], ['b1', 'g1'], ['b2', 'g2']];
-const moodHard = cell => cell && (cell[0] === 'r' || cell[0] === 'b');
-const moodWord = m => m && (m.word || (MOOD[m.cell] || {}).nm) || '';
-function MoodChip({
-  m
-}) {
-  const q = MOOD[m.cell];
-  if (!q) return null;
-  return /*#__PURE__*/React.createElement("span", {
-    className: "md-chip",
-    style: {
-      background: q.bg
-    }
-  }, /*#__PURE__*/React.createElement("i", {
-    style: {
-      background: q.c
-    }
-  }), moodWord(m));
-}
-function MoodCard() {
+/* ═══════════ 🌱 감사한줄 ═══════════
+   식구마다 하루 한 줄, 오늘 감사한 일을 적는다 (gratitudes 표: 식구+날짜에 한 줄).
+   온 가족이 보고 지난 것도 계속 남는다. 안 쓴 사람을 드러내거나 며칠 연속인지 세지 않는다. 폰 알림·포인트 없음, 백업에는 들어감.
+   2026-12-27 운영자 요청으로 '오늘 내 마음'(mood_checkins) 자리에 넣었다 */
+const GR_MAX = 100;
+function GratitudeCard() {
   const C = useC();
-  const m = C.myMood;
-  if (!m) return /*#__PURE__*/React.createElement("div", {
-    className: "md-card"
+  const today = ymd();
+  const list = C.gratitudes.filter(g => g.day === today);
+  const mine = list.find(g => g.member_id === C.me);
+  const others = list.filter(g => g.member_id !== C.me).sort((a, b) => a.created_at.localeCompare(b.created_at));
+  return /*#__PURE__*/React.createElement("section", {
+    className: "gr-card",
+    "aria-label": "\uAC10\uC0AC\uD55C\uC904"
   }, /*#__PURE__*/React.createElement("div", {
-    className: "md-t"
+    className: "gr-hd"
+  }, /*#__PURE__*/React.createElement("b", null, "\uD83C\uDF31 \uAC10\uC0AC\uD55C\uC904"), C.gratitudes.length > 0 && /*#__PURE__*/React.createElement("button", {
+    className: "gr-all",
+    onClick: C.openGratList
+  }, "\uBAA8\uC544 \uBCF4\uAE30", /*#__PURE__*/React.createElement(LIcon, {
+    name: "chevron-right",
+    size: 17
+  }))), mine ? /*#__PURE__*/React.createElement("button", {
+    className: "gr-mine",
+    onClick: () => C.openGrat(today),
+    "aria-label": "\uB0B4 \uAC10\uC0AC\uD55C\uC904 \uACE0\uCE58\uAE30"
   }, /*#__PURE__*/React.createElement("span", {
-    className: "md-four"
-  }, /*#__PURE__*/React.createElement("i", {
-    style: {
-      background: '#E0A100'
-    }
-  }), /*#__PURE__*/React.createElement("i", {
-    style: {
-      background: '#2F9E6B'
-    }
-  }), /*#__PURE__*/React.createElement("i", {
-    style: {
-      background: '#4C7FE0'
-    }
-  }), /*#__PURE__*/React.createElement("i", {
-    style: {
-      background: '#E5574A'
-    }
-  })), "\uC624\uB298 \uB9C8\uC74C\uC740 \uC5B4\uB54C\uC694?"), /*#__PURE__*/React.createElement("div", {
-    className: "md-s"
-  }, "\uC5B4\uB290 \uB9C8\uC74C\uC774\uB4E0 \uAD1C\uCC2E\uC544\uC694. \uC548 \uACE8\uB77C\uB3C4 \uB3FC\uC694."), /*#__PURE__*/React.createElement("button", {
-    className: "btn primary block",
-    onClick: () => C.openMood()
-  }, "\uD83D\uDC9B \uC624\uB298 \uB0B4 \uB9C8\uC74C \uACE0\uB974\uAE30"));
-  const q = MOOD[m.cell];
-  return /*#__PURE__*/React.createElement("div", {
-    className: "md-card"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "md-t"
-  }, "\uC624\uB298 \uB0B4 \uB9C8\uC74C"), /*#__PURE__*/React.createElement("div", {
-    className: "md-mine",
-    style: {
-      background: q.bg
-    }
-  }, /*#__PURE__*/React.createElement("span", {
-    className: "md-face"
-  }, q.face), /*#__PURE__*/React.createElement("div", {
     className: "grow"
-  }, /*#__PURE__*/React.createElement("b", null, moodWord(m)), /*#__PURE__*/React.createElement("span", null, "\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 \uC624\uB298 \uD558\uB8E8 \uC2DD\uAD6C\uB4E4\uC5D0\uAC8C \uBCF4\uC5EC\uC694")), /*#__PURE__*/React.createElement("button", {
-    className: "md-edit",
-    onClick: () => C.openMood()
-  }, "\uACE0\uCE58\uAE30")), moodHard(m.cell) && /*#__PURE__*/React.createElement("div", {
-    className: "md-help"
-  }, "\uB9C8\uC74C\uC774 \uBB34\uAC70\uC6B4 \uB0A0\uB3C4 \uC788\uC5B4\uC694. \uD63C\uC790 \uBC84\uAC81\uB2E4\uBA74 \uBBFF\uC744 \uC218 \uC788\uB294 \uC2DD\uAD6C\uB098 \uC804\uBB38\uAC00\uC640 \uC774\uC57C\uAE30\uD574 \uBCF4\uC138\uC694.", /*#__PURE__*/React.createElement("button", {
-    onClick: () => C.openMood('help')
-  }, "\uB3C4\uC6C0\uC774 \uD544\uC694\uD560 \uB54C \u203A")));
+  }, /*#__PURE__*/React.createElement("small", null, "\uC624\uB298 \uB098\uC758 \uAC10\uC0AC"), /*#__PURE__*/React.createElement("b", null, mine.content)), /*#__PURE__*/React.createElement(LIcon, {
+    name: "pencil",
+    size: 18
+  })) : /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("p", {
+    className: "gr-s"
+  }, "\uC624\uB298 \uAC10\uC0AC\uD55C \uC77C \uD55C \uAC00\uC9C0\uB97C \uC801\uC5B4 \uBCF4\uC138\uC694. \uC791\uC740 \uC77C\uB3C4 \uC88B\uC544\uC694."), /*#__PURE__*/React.createElement("button", {
+    className: "btn primary block",
+    onClick: () => C.openGrat(today)
+  }, /*#__PURE__*/React.createElement(LIcon, {
+    name: "pencil",
+    size: 18
+  }), "\uAC10\uC0AC \uD55C \uC904 \uC801\uAE30")), others.length > 0 && /*#__PURE__*/React.createElement("div", {
+    className: "gr-list"
+  }, others.map(g => /*#__PURE__*/React.createElement(GratRow, {
+    key: g.member_id,
+    g: g
+  }))));
 }
-function MoodSheet({
-  open,
-  start,
+function GratRow({
+  g
+}) {
+  const C = useC();
+  const m = C.getM(g.member_id);
+  const mine = g.member_id === C.me;
+  return /*#__PURE__*/React.createElement("div", {
+    className: "gr-row"
+  }, /*#__PURE__*/React.createElement(Avatar, {
+    m: m,
+    size: 34
+  }), /*#__PURE__*/React.createElement("div", {
+    className: "grow"
+  }, /*#__PURE__*/React.createElement("b", null, m.name), /*#__PURE__*/React.createElement("span", null, g.content)), mine && /*#__PURE__*/React.createElement("button", {
+    className: "iconbtn",
+    onClick: () => C.openGrat(g.day),
+    "aria-label": `${fmtDate(g.day)} 내 감사한줄 고치기`
+  }, /*#__PURE__*/React.createElement(LIcon, {
+    name: "pencil",
+    size: 18
+  })));
+}
+
+/* 쓰기·고치기 (day: 고치는 날) */
+function GratitudeSheet({
+  day,
   onClose
 }) {
   const C = useC();
-  const [step, setStep] = useState('cells');
-  const [cell, setCell] = useState(null);
-  const [word, setWord] = useState(null);
+  const [t, setT] = useState('');
   const [busy, setBusy] = useState(false);
+  const old = day ? C.gratitudes.find(g => g.member_id === C.me && g.day === day) : null;
+  const dict = useDictation(x => setT(s => joinText(s, x).slice(0, GR_MAX)));
   useEffect(() => {
-    if (!open) return;
-    const m = C.myMood;
-    setStep(start === 'help' ? 'help' : 'cells');
-    setCell(m ? m.cell : null);
-    setWord(m ? m.word || null : null);
-  }, [open]);
-  const q = cell && MOOD[cell];
-  /* 말을 누르면 바로 저장 (오늘 하루 식구들에게 보임) */
-  const pick = async w => {
-    if (busy) return;
-    setWord(w);
+    if (day) {
+      setT(old ? old.content : '');
+      setBusy(false);
+    }
+  }, [day]);
+  const text = t.replace(/\s+/g, ' ').trim();
+  const save = async () => {
+    if (busy || !text) return;
     setBusy(true);
-    const ok = await C.saveMood({
-      cell,
-      word: w
-    });
+    const ok = await C.saveGrat(day, text);
     setBusy(false);
     if (ok) onClose();
   };
   const remove = async () => {
-    if (busy) return;
+    if (busy || !window.confirm('이 감사한줄을 지울까요?')) return;
     setBusy(true);
-    const ok = await C.clearMood();
+    const ok = await C.delGrat(day);
     setBusy(false);
     if (ok) onClose();
   };
   return /*#__PURE__*/React.createElement(Sheet, {
-    open: open,
-    onClose: onClose,
-    title: step === 'help' ? '도움이 필요할 때' : '지금 내 마음',
-    right: step === 'words' ? /*#__PURE__*/React.createElement("button", {
-      className: "md-back",
-      onClick: () => setStep('cells')
-    }, "\u2039 \uB4A4\uB85C") : null
-  }, step === 'cells' && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("p", {
-    className: "md-lead"
-  }, "\uAC00\uC7A5 \uAC00\uAE4C\uC6B4 \uCE78\uC744 \uB20C\uB7EC \uC8FC\uC138\uC694. \uB4E4\uC5B4\uAC00\uC11C \uB9D0\uC744 \uACE8\uB77C\uC694."), /*#__PURE__*/React.createElement("div", {
-    className: "md-ax md-ax2"
-  }, /*#__PURE__*/React.createElement("span", null, "\uB9C8\uC74C\uC774 \uD798\uB4E4\uC5B4\uC694"), /*#__PURE__*/React.createElement("span", null, "\uB9C8\uC74C\uC774 \uC88B\uC544\uC694")), /*#__PURE__*/React.createElement("div", {
-    className: "md-ax"
-  }, "\u2B06 \uAE30\uC6B4\uC774 \uB9CE\uC544\uC694"), /*#__PURE__*/React.createElement("div", {
-    className: "md-grid"
-  }, MOOD_ROWS.map((r, i) => /*#__PURE__*/React.createElement(React.Fragment, {
-    key: i
-  }, i === 2 && /*#__PURE__*/React.createElement("div", {
-    className: "md-mid"
-  }), r.map(k => {
-    const x = MOOD[k];
-    return /*#__PURE__*/React.createElement("button", {
-      key: k,
-      className: 'md-cell' + (cell === k ? ' on' : ''),
-      style: {
-        background: x.bg
-      },
-      onClick: () => {
-        if (cell !== k) setWord(null);
-        setCell(k);
-        setStep('words');
-      }
-    }, /*#__PURE__*/React.createElement("span", {
-      className: "md-h"
-    }, /*#__PURE__*/React.createElement("span", {
-      className: "md-face"
-    }, x.face), /*#__PURE__*/React.createElement("b", null, x.nm), /*#__PURE__*/React.createElement("span", {
-      className: "md-go"
-    }, "\u203A")), /*#__PURE__*/React.createElement("span", {
-      className: "md-peek"
-    }, x.words.map(w => /*#__PURE__*/React.createElement("span", {
-      key: w
-    }, w))));
-  })))), /*#__PURE__*/React.createElement("div", {
-    className: "md-ax"
-  }, "\u2B07 \uAE30\uC6B4\uC774 \uC801\uC5B4\uC694"), /*#__PURE__*/React.createElement("div", {
-    className: "md-acts"
-  }, C.myMood ? /*#__PURE__*/React.createElement("button", {
-    className: "btn soft md-del",
+    open: !!day,
+    onClose: () => {
+      if (!busy) onClose();
+    },
+    title: "\uAC10\uC0AC\uD55C\uC904",
+    right: /*#__PURE__*/React.createElement("button", {
+      className: "hdbtn",
+      disabled: busy || !text,
+      onClick: save
+    }, busy ? /*#__PURE__*/React.createElement("span", {
+      className: "spin dark"
+    }) : '저장')
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "field"
+  }, /*#__PURE__*/React.createElement("label", {
+    htmlFor: "gr-in"
+  }, day === ymd() ? '오늘 감사한 일은 무엇인가요?' : `${fmtDate(day)}에 감사한 일`), /*#__PURE__*/React.createElement("textarea", {
+    id: "gr-in",
+    className: "input",
+    rows: 3,
+    maxLength: GR_MAX,
+    placeholder: "\uC608: \uC544\uCE68\uC5D0 \uC5C4\uB9C8\uAC00 \uB053\uC5EC \uC900 \uBBF8\uC5ED\uAD6D\uC774 \uB530\uB73B\uD588\uC5B4\uC694",
+    value: t,
+    onChange: e => setT(e.target.value)
+  }), /*#__PURE__*/React.createElement("div", {
+    className: "gr-under"
+  }, /*#__PURE__*/React.createElement(MicButton, {
+    dict: dict
+  }), /*#__PURE__*/React.createElement("span", {
+    className: "small muted"
+  }, t.length, "/", GR_MAX))), /*#__PURE__*/React.createElement("p", {
+    className: "small muted",
+    style: {
+      margin: '0 2px 12px'
+    }
+  }, "\uC628 \uAC00\uC871\uC774 \uD568\uAED8 \uBD10\uC694. \uD558\uB8E8\uC5D0 \uD55C \uC904\uC774\uACE0, \uC5B8\uC81C\uB4E0 \uACE0\uCE60 \uC218 \uC788\uC5B4\uC694."), old && /*#__PURE__*/React.createElement("button", {
+    className: "btn soft block danger",
     disabled: busy,
     onClick: remove
-  }, "\uC624\uB298 \uB9C8\uC74C \uC9C0\uC6B0\uAE30") : /*#__PURE__*/React.createElement("button", {
-    className: "btn soft",
-    onClick: () => {
-      onClose();
-      C.toast('괜찮아요. 다음에 골라도 돼요');
+  }, /*#__PURE__*/React.createElement(LIcon, {
+    name: "trash-2",
+    size: 18
+  }), "\uC9C0\uC6B0\uAE30"));
+}
+
+/* 모아 보기: 날짜별로 */
+function GratitudeList({
+  open,
+  onClose
+}) {
+  const C = useC();
+  const [who, setWho] = useState('all');
+  const [n, setN] = useState(30);
+  useEffect(() => {
+    if (open) {
+      setWho('all');
+      setN(30);
     }
-  }, "\uC798 \uBAA8\uB974\uACA0\uC5B4\uC694"), /*#__PURE__*/React.createElement("button", {
-    className: "btn primary",
-    onClick: onClose
-  }, "\uB2EB\uAE30"))), step === 'words' && q && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
-    className: "md-pv",
+  }, [open]);
+  if (!open) return null;
+  const rows = C.gratitudes.filter(g => who === 'all' || g.member_id === who);
+  const days = [...new Set(rows.map(g => g.day))].sort((a, b) => b.localeCompare(a));
+  return /*#__PURE__*/React.createElement(Sheet, {
+    open: open,
+    onClose: onClose,
+    full: true,
+    title: "\uD83C\uDF31 \uAC10\uC0AC\uD55C\uC904 \uBAA8\uC544 \uBCF4\uAE30"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "chips",
     style: {
-      background: q.bg
+      marginBottom: 14
     }
-  }, /*#__PURE__*/React.createElement("span", {
-    className: "md-face"
-  }, q.face), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, q.nm), /*#__PURE__*/React.createElement("span", null, q.ds))), /*#__PURE__*/React.createElement("p", {
-    className: "md-lead"
-  }, "\uB354 \uAC00\uAE4C\uC6B4 \uB9D0\uC744 \uACE8\uB77C \uC8FC\uC138\uC694. \uACE0\uB974\uBA74 \uC624\uB298 \uD558\uB8E8 \uC2DD\uAD6C\uB4E4\uC5D0\uAC8C \uBCF4\uC5EC\uC694."), /*#__PURE__*/React.createElement("div", {
-    className: "md-words"
-  }, q.words.map(w => /*#__PURE__*/React.createElement("button", {
-    key: w,
-    disabled: busy,
-    className: 'md-w' + (word === w ? ' on' : ''),
-    style: {
-      background: q.bg
-    },
-    onClick: () => pick(w)
-  }, w, word === w && /*#__PURE__*/React.createElement("span", null, "\u2714"))), /*#__PURE__*/React.createElement("button", {
-    className: "md-w none",
-    disabled: busy,
-    onClick: () => pick(null)
-  }, "\uB9D0\uC740 \uC548 \uACE0\uB97C\uB798\uC694 (", q.nm, ")")), /*#__PURE__*/React.createElement("p", {
-    className: "md-foot"
-  }, "\uB9C8\uC74C \uC0C9\uC740 \uC9C4\uB2E8\uC774 \uC544\uB2C8\uC5D0\uC694. \uB0B4\uC77C\uC774\uBA74 \uC0AC\uB77C\uC9C0\uACE0, \uBC14\uB00C\uBA74 \uC5B8\uC81C\uB4E0 \uACE0\uCE60 \uC218 \uC788\uC5B4\uC694.")), step === 'help' && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("p", {
-    className: "md-lead"
-  }, "\uB9C8\uC74C \uC0C9\uC740 \uC9C4\uB2E8 \uACB0\uACFC\uAC00 \uC544\uB2C8\uC5D0\uC694. \uD798\uB4E0 \uB9C8\uC74C\uC774 \uC774\uC5B4\uC9C0\uAC70\uB098 \uC7A0\xB7\uC2DD\uC0AC\xB7\uD558\uB8E8 \uC0DD\uD65C\uC774 \uC5B4\uB824\uC6B0\uBA74 \uB3C4\uC6C0\uC744 \uCCAD\uD574 \uBCF4\uC138\uC694. \uBAA8\uB450 24\uC2DC\uAC04\uC774\uC5D0\uC694."), /*#__PURE__*/React.createElement("div", {
-    className: "md-nums"
-  }, /*#__PURE__*/React.createElement("a", {
-    href: "tel:109"
-  }, /*#__PURE__*/React.createElement("span", null, "\uC790\uC0B4\uC608\uBC29 \uC0C1\uB2F4\uC804\uD654"), /*#__PURE__*/React.createElement("b", null, "109")), /*#__PURE__*/React.createElement("a", {
-    href: "tel:15770199"
-  }, /*#__PURE__*/React.createElement("span", null, "\uC815\uC2E0\uAC74\uAC15 \uC704\uAE30\uC0C1\uB2F4"), /*#__PURE__*/React.createElement("b", null, "1577-0199")), /*#__PURE__*/React.createElement("a", {
-    href: "tel:1388"
-  }, /*#__PURE__*/React.createElement("span", null, "\uCCAD\uC18C\uB144 \uC0C1\uB2F4 (9~24\uC138\xB7\uBD80\uBAA8)"), /*#__PURE__*/React.createElement("b", null, "1388"))), /*#__PURE__*/React.createElement("p", {
-    className: "md-foot"
-  }, "\uC774 \uD654\uBA74\uC740 \uB098\uC5D0\uAC8C\uB9CC \uBCF4\uC5EC\uC694. \uC2DD\uAD6C\uC5D0\uAC8C \uC54C\uB9BC\uC774 \uAC00\uC9C0 \uC54A\uC544\uC694."), /*#__PURE__*/React.createElement("div", {
-    className: "md-acts one"
   }, /*#__PURE__*/React.createElement("button", {
-    className: "btn primary",
-    onClick: onClose
-  }, "\uB2EB\uAE30"))));
+    type: "button",
+    className: 'chip' + (who === 'all' ? ' on' : ''),
+    "aria-pressed": who === 'all',
+    onClick: () => setWho('all')
+  }, "\uBAA8\uB450"), C.members.map(m => /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    key: m.id,
+    className: 'chip' + (who === m.id ? ' on' : ''),
+    "aria-pressed": who === m.id,
+    onClick: () => setWho(m.id)
+  }, m.emoji, " ", m.name))), !days.length && /*#__PURE__*/React.createElement("div", {
+    className: "empty"
+  }, "\uC544\uC9C1 \uC801\uC740 \uAC10\uC0AC\uAC00 \uC5C6\uC5B4\uC694."), days.slice(0, n).map(d => /*#__PURE__*/React.createElement("div", {
+    key: d,
+    className: "gr-day"
+  }, /*#__PURE__*/React.createElement("h4", null, relDay(d) === fmtDate(d) ? fmtDate(d) : `${relDay(d)} · ${fmtDate(d)}`), rows.filter(g => g.day === d).sort((a, b) => a.created_at.localeCompare(b.created_at)).map(g => /*#__PURE__*/React.createElement(GratRow, {
+    key: g.member_id,
+    g: g
+  })))), days.length > n && /*#__PURE__*/React.createElement("button", {
+    className: "btn soft block",
+    onClick: () => setN(x => x + 30)
+  }, "\uB354 \uBCF4\uAE30"));
 }
 
 /* ═══════════ 홈 ═══════════ */
@@ -5188,10 +5097,8 @@ function HomeTab() {
       className: "mini"
     }, "\uD83C\uDF82", ddayText(bd)), /*#__PURE__*/React.createElement("span", {
       className: "lb"
-    }, mine ? '내 스토리' : m.name), C.familyMood(m.id) && /*#__PURE__*/React.createElement(MoodChip, {
-      m: C.familyMood(m.id)
-    }));
-  })), /*#__PURE__*/React.createElement(MoodCard, null), wq && /*#__PURE__*/React.createElement(QHeroReplay, {
+    }, mine ? '내 스토리' : m.name));
+  })), /*#__PURE__*/React.createElement(GratitudeCard, null), wq && /*#__PURE__*/React.createElement(QHeroReplay, {
     wq: wq
   }), /*#__PURE__*/React.createElement(InstallCard, null), /*#__PURE__*/React.createElement(PushCard, null), askedMe.length > 0 && /*#__PURE__*/React.createElement("button", {
     className: "banner",
@@ -7137,7 +7044,10 @@ function QuestionSheet({
    - 기도 제목(request): 글·말·목소리로 나누고, 누구를 위한 기도인지·그날(시험날 등)을 정한다
    - 목소리 기도(prayer): 식구를 위해 드린 기도를 목소리 그대로 남긴다
    - 🙏 기도했어요: 하루 한 번씩 쌓인다 (prayer_marks) · ✨ 응답됐어요: 감사 한 줄과 함께 응답 노트로
-   - 그날 아침 8시엔 서버가 온 가족에게 "오늘 함께 기도해요" 알림 */
+   - 그날 아침 8시엔 서버가 온 가족에게 "오늘 함께 기도해요" 알림
+   - 🔒 비공개 기도: my_prayers 표에 따로 둔다 (p.priv). 서버가 쓴 사람에게만 주고 홈·알림·포인트·가족 책에 안 나온다. 드라이브 백업에는 들어간다 (운영자 요청).
+     기도한 날은 그 줄의 days 에 쌓는다. 공개 ↔ 비공개는 서버 함수 prayer_move 로 옮긴다 */
+const prayTable = p => p.priv ? 'my_prayers' : 'prayers';
 const prayFor = (C, p) => p.for_member ? C.getM(p.for_member).name : p.for_text || '';
 function PrayCard({
   p,
@@ -7157,7 +7067,10 @@ function PrayCard({
     }), 200);
   }, [focus]);
   useViewed(ref, p.id, 'pray', p.author_id);
-  const marks = C.pmarks.filter(m => m.prayer_id === p.id);
+  const marks = p.priv ? (p.days || []).map(day => ({
+    member_id: C.me,
+    day
+  })) : C.pmarks.filter(m => m.prayer_id === p.id);
   const who = [...new Set(marks.map(m => m.member_id))];
   const today = ymd();
   const todayWho = [...new Set(marks.filter(m => m.day === today).map(m => m.member_id))];
@@ -7189,9 +7102,14 @@ function PrayCard({
     onClick: () => C.openProfile(a.id)
   }), /*#__PURE__*/React.createElement("div", {
     className: "grow"
-  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, a.name), voice ? '의 목소리 기도 🎙' : '의 기도 제목'), /*#__PURE__*/React.createElement("div", {
+  }, /*#__PURE__*/React.createElement("div", null, p.priv ? /*#__PURE__*/React.createElement("b", null, voice ? '나의 목소리 기도 🎙' : '나의 기도') : /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("b", null, a.name), voice ? '의 목소리 기도 🎙' : '의 기도 제목')), /*#__PURE__*/React.createElement("div", {
     className: "pray-tags"
-  }, /*#__PURE__*/React.createElement("span", null, relTime(p.created_at)), /*#__PURE__*/React.createElement("span", {
+  }, /*#__PURE__*/React.createElement("span", null, relTime(p.created_at)), p.priv && /*#__PURE__*/React.createElement("span", {
+    className: "tag lock"
+  }, /*#__PURE__*/React.createElement(LIcon, {
+    name: "lock",
+    size: 13
+  }), "\uB098\uB9CC \uBCF4\uAE30"), /*#__PURE__*/React.createElement("span", {
     className: "tag ph-row"
   }, /*#__PURE__*/React.createElement(PrayHands, {
     size: 15
@@ -7215,7 +7133,7 @@ function PrayCard({
     className: "pray-ans"
   }, "\u2728 ", /*#__PURE__*/React.createElement("b", null, "\uC751\uB2F5\uB410\uC5B4\uC694"), " \xB7 ", fmtDate(ymd(new Date(p.answered_at)), true), p.answer_note && /*#__PURE__*/React.createElement("div", null, "\u201C", p.answer_note, "\u201D")), /*#__PURE__*/React.createElement("div", {
     className: "pray-ft"
-  }, /*#__PURE__*/React.createElement("span", {
+  }, !p.priv && /*#__PURE__*/React.createElement("span", {
     className: "qh-faces"
   }, who.slice(0, 6).map(id => /*#__PURE__*/React.createElement("span", {
     key: id
@@ -7224,7 +7142,7 @@ function PrayCard({
     size: 24
   })))), /*#__PURE__*/React.createElement("span", {
     className: "grow small muted"
-  }, marks.length ? `${marks.length}번 함께 기도했어요${todayWho.length ? ` · 오늘 ${todayWho.map(id => C.getM(id).name).join(', ')}` : ''}` : '아직 아무도 기도하지 않았어요'), !p.answered_at && /*#__PURE__*/React.createElement("button", {
+  }, p.priv ? marks.length ? `${marks.length}번 기도했어요` : '아직 기도하지 않았어요' : marks.length ? `${marks.length}번 함께 기도했어요${todayWho.length ? ` · 오늘 ${todayWho.map(id => C.getM(id).name).join(', ')}` : ''}` : '아직 아무도 기도하지 않았어요'), !p.answered_at && /*#__PURE__*/React.createElement("button", {
     className: 'pray-btn' + (iDid ? ' on' : ''),
     onClick: () => C.togglePray(p)
   }, iDid ? '오늘 기도했어요 ✓' : /*#__PURE__*/React.createElement("span", {
@@ -7234,7 +7152,7 @@ function PrayCard({
   }), voice ? '아멘' : '기도했어요'))), /*#__PURE__*/React.createElement(Sheet, {
     open: menu,
     onClose: () => setMenu(false),
-    title: voice ? '목소리 기도' : '기도 제목'
+    title: p.priv ? '나의 기도' : voice ? '목소리 기도' : '기도 제목'
   }, /*#__PURE__*/React.createElement("div", {
     style: {
       display: 'grid',
@@ -7255,11 +7173,20 @@ function PrayCard({
       setMenu(false);
       setAns(true);
     }
-  }, "\u2728 \uC751\uB2F5\uB410\uC5B4\uC694 (\uAC10\uC0AC \uB098\uB204\uAE30)"), p.answered_at && /*#__PURE__*/React.createElement("button", {
+  }, "\u2728 \uC751\uB2F5\uB410\uC5B4\uC694 (", p.priv ? '감사 적기' : '감사 나누기', ")"), /*#__PURE__*/React.createElement("button", {
     className: "btn soft block",
     onClick: () => {
       setMenu(false);
-      C.write(() => db.patch('prayers', p.id, {
+      C.movePray(p);
+    }
+  }, /*#__PURE__*/React.createElement(LIcon, {
+    name: p.priv ? 'users' : 'lock',
+    size: 18
+  }), p.priv ? '공개로 바꾸기 (온 가족과 나누기)' : '비공개로 바꾸기 (나만 보기)'), p.answered_at && /*#__PURE__*/React.createElement("button", {
+    className: "btn soft block",
+    onClick: () => {
+      setMenu(false);
+      C.write(() => db.patch(prayTable(p), p.id, {
         answered_at: null,
         answer_note: null
       }), '다시 기도 중으로 옮겼어요');
@@ -7269,7 +7196,7 @@ function PrayCard({
     onClick: () => {
       setMenu(false);
       if (window.confirm('이 기도를 지울까요?')) {
-        C.write(() => db.del('prayers', `id=eq.${p.id}`), '지웠어요').then(ok => {
+        C.write(() => db.del(prayTable(p), `id=eq.${p.id}`), '지웠어요').then(ok => {
           const id = ok && driveId(p.audio_url);
           if (id) gw('delete', {
             id
@@ -7302,7 +7229,7 @@ function PrayAnswer({
     if (p) setT('');
   }, [p]);
   const save = async () => {
-    if (await C.write(() => db.patch('prayers', p.id, {
+    if (await C.write(() => db.patch(prayTable(p), p.id, {
       answered_at: new Date().toISOString(),
       answer_note: t.trim() || null
     }), '응답 노트에 담았어요 ✨')) onClose();
@@ -7330,7 +7257,7 @@ function PrayAnswer({
   }, "(\uC120\uD0DD)")), /*#__PURE__*/React.createElement("textarea", {
     className: "input",
     rows: 3,
-    placeholder: "\uC608: \uC218\uC220 \uC798 \uB05D\uB0AC\uC5B4\uC694. \uD568\uAED8 \uAE30\uB3C4\uD574 \uC918\uC11C \uACE0\uB9C8\uC6CC\uC694",
+    placeholder: p.priv ? '예: 마음이 한결 편안해졌어요. 감사합니다' : '예: 수술 잘 끝났어요. 함께 기도해 줘서 고마워요',
     value: t,
     onChange: e => setT(e.target.value)
   }), /*#__PURE__*/React.createElement("div", {
@@ -7341,16 +7268,19 @@ function PrayAnswer({
     dict: dict
   }))), /*#__PURE__*/React.createElement("p", {
     className: "small muted"
-  }, "\uC751\uB2F5 \uB178\uD2B8\uC5D0 \uCC28\uACE1\uCC28\uACE1 \uC313\uC774\uACE0, \uC5F0\uB9D0 \uAC00\uC871 \uCC45\uC5D0\uB3C4 \uC2E4\uB824\uC694. \uC628 \uAC00\uC871\uC5D0\uAC8C \uC54C\uB9BC\uC774 \uAC00\uC694.")));
+  }, p.priv ? '비공개 기도의 응답 노트에 쌓여요. 나만 볼 수 있어요.' : '응답 노트에 차곡차곡 쌓이고, 연말 가족 책에도 실려요. 온 가족에게 알림이 가요.')));
 }
 
 /* 기도 나누기 (기도 제목 / 목소리 기도) */
 function PrayCompose({
   open,
   onClose,
-  edit
+  edit,
+  startPriv,
+  onSaved
 }) {
   const C = useC();
+  const [priv, setPriv] = useState(false); // 🔒 비공개 (고칠 때는 그 기도의 것 그대로)
   const [kind, setKind] = useState('request');
   const [text, setText] = useState('');
   const [voice, setVoice] = useState(null);
@@ -7363,6 +7293,7 @@ function PrayCompose({
   useEffect(() => {
     if (!open) return;
     const e = edit;
+    setPriv(e ? !!e.priv : !!startPriv);
     setKind(e ? e.kind : 'request');
     setText(e ? e.content || '' : '');
     setVoice(null);
@@ -7387,7 +7318,7 @@ function PrayCompose({
       };
       if (edit) {
         // 고치기: 바뀐 목소리면 옛 녹음은 드라이브에서 지운다
-        const ok = await C.write(() => db.patch('prayers', edit.id, row), '기도를 고쳤어요');
+        const ok = await C.write(() => db.patch(prayTable(edit), edit.id, row), '기도를 고쳤어요');
         if (ok) {
           if (edit.audio_url && edit.audio_url !== audio) {
             const id = driveId(edit.audio_url);
@@ -7399,10 +7330,15 @@ function PrayCompose({
         } else setBusy(false);
         return;
       }
-      if (await C.write(() => db.add('prayers', {
+      if (await C.write(() => db.add(prayTable({
+        priv
+      }), {
         ...row,
         author_id: C.me
-      }), kind === 'prayer' ? '목소리 기도를 남겼어요 🎙' : '기도 제목을 나눴어요 🙏')) onClose();else setBusy(false);
+      }), priv ? '비공개로 적어 두었어요 🔒' : kind === 'prayer' ? '목소리 기도를 남겼어요 🎙' : '기도 제목을 나눴어요 🙏')) {
+        if (onSaved) onSaved(priv);
+        onClose();
+      } else setBusy(false);
     } catch (e) {
       setBusy(false);
       C.toast('올리지 못했어요: ' + e.message);
@@ -7414,15 +7350,35 @@ function PrayCompose({
       if (!busy) onClose();
     },
     full: true,
-    title: edit ? '기도 고치기' : '기도 나누기',
+    title: edit ? '기도 고치기' : priv ? '비공개 기도' : '기도 나누기',
     right: /*#__PURE__*/React.createElement("button", {
       className: "hdbtn",
       disabled: !can,
       onClick: submit
     }, busy ? /*#__PURE__*/React.createElement("span", {
       className: "spin dark"
-    }) : edit ? '저장' : '올리기')
+    }) : edit || priv ? '저장' : '올리기')
   }, !edit && /*#__PURE__*/React.createElement("div", {
+    className: "field"
+  }, /*#__PURE__*/React.createElement("label", null, "\uB204\uAC00 \uBCFC \uC218 \uC788\uB098\uC694?"), /*#__PURE__*/React.createElement("div", {
+    className: "pv-pick"
+  }, /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    className: !priv ? 'on' : '',
+    "aria-pressed": !priv,
+    onClick: () => setPriv(false)
+  }, /*#__PURE__*/React.createElement(LIcon, {
+    name: "users",
+    size: 22
+  }), /*#__PURE__*/React.createElement("b", null, "\uACF5\uAC1C"), /*#__PURE__*/React.createElement("span", null, "\uC628 \uAC00\uC871\uC774 \uD568\uAED8 \uAE30\uB3C4")), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    className: priv ? 'on' : '',
+    "aria-pressed": priv,
+    onClick: () => setPriv(true)
+  }, /*#__PURE__*/React.createElement(LIcon, {
+    name: "lock",
+    size: 22
+  }), /*#__PURE__*/React.createElement("b", null, "\uBE44\uACF5\uAC1C"), /*#__PURE__*/React.createElement("span", null, "\uB098\uB9CC \uBCF4\uAE30 \xB7 \uC54C\uB9BC \uC5C6\uC74C")))), !edit && /*#__PURE__*/React.createElement("div", {
     className: "seg",
     style: {
       marginBottom: 16
@@ -7434,12 +7390,12 @@ function PrayCompose({
     className: "ph-row"
   }, /*#__PURE__*/React.createElement(PrayHands, {
     size: 20
-  }), "\uAE30\uB3C4 \uC81C\uBAA9 \uB098\uB204\uAE30")), /*#__PURE__*/React.createElement("button", {
+  }), priv ? '글로 적기' : '기도 제목 나누기')), /*#__PURE__*/React.createElement("button", {
     className: kind === 'prayer' ? 'on' : '',
     onClick: () => setKind('prayer')
-  }, "\uD83C\uDF99 \uBAA9\uC18C\uB9AC \uAE30\uB3C4 \uB0A8\uAE30\uAE30")), kind === 'request' ? /*#__PURE__*/React.createElement("div", {
+  }, "\uD83C\uDF99 ", priv ? '목소리로 남기기' : '목소리 기도 남기기')), kind === 'request' ? /*#__PURE__*/React.createElement("div", {
     className: "field"
-  }, /*#__PURE__*/React.createElement("label", null, "\uC5B4\uB5A4 \uAE30\uB3C4\uAC00 \uD544\uC694\uD558\uC138\uC694?"), /*#__PURE__*/React.createElement("textarea", {
+  }, /*#__PURE__*/React.createElement("label", null, priv ? '어떤 기도를 드리고 싶으세요?' : '어떤 기도가 필요하세요?'), /*#__PURE__*/React.createElement("textarea", {
     className: "input",
     rows: 4,
     placeholder: "\uC608: \uC9C0\uC628\uC774 \uC218\uD559 \uC2DC\uD5D8 \uC798 \uBCF4\uAC8C / \uD560\uBA38\uB2C8 \uBB34\uB98E \uC218\uC220 \uC798 \uB418\uAC8C",
@@ -7485,7 +7441,7 @@ function PrayCompose({
     }
   }))) : /*#__PURE__*/React.createElement("div", {
     className: "field"
-  }, /*#__PURE__*/React.createElement("label", null, "\uC2DD\uAD6C\uB97C \uC704\uD574 \uB4DC\uB9AC\uB294 \uAE30\uB3C4\uB97C \uBAA9\uC18C\uB9AC\uB85C \uB0A8\uACA8\uC694"), /*#__PURE__*/React.createElement("p", {
+  }, /*#__PURE__*/React.createElement("label", null, priv ? '나의 기도를 목소리로 남겨요' : '식구를 위해 드리는 기도를 목소리로 남겨요'), !priv && /*#__PURE__*/React.createElement("p", {
     className: "small muted",
     style: {
       margin: '0 0 8px'
@@ -7526,7 +7482,12 @@ function PrayCompose({
     placeholder: "\uD55C \uC904 (\uC120\uD0DD) \uC608: \uC190\uC8FC\uB4E4\uC744 \uC704\uD55C \uC544\uCE68 \uAE30\uB3C4",
     value: text,
     onChange: e => setText(e.target.value)
-  })), /*#__PURE__*/React.createElement("div", {
+  })), priv && /*#__PURE__*/React.createElement("p", {
+    className: "small muted",
+    style: {
+      margin: '-6px 2px 16px'
+    }
+  }, "\uC571\uC5D0\uC11C\uB294 \uB098\uB9CC \uBCFC \uC218 \uC788\uC5B4\uC694. \uC783\uC5B4\uBC84\uB9AC\uC9C0 \uC54A\uAC8C \uAC00\uC871 \uB4DC\uB77C\uC774\uBE0C \uBC31\uC5C5\uC5D0\uB3C4 \uB2F4\uACA8\uC11C, \uB4DC\uB77C\uC774\uBE0C\uB97C \uAD00\uB9AC\uD558\uB294 \uC2DD\uAD6C\uB294 \uC5F4 \uC218 \uC788\uC5B4\uC694."), /*#__PURE__*/React.createElement("div", {
     className: "field"
   }, /*#__PURE__*/React.createElement("label", null, "\uB204\uAD6C\uB97C \uC704\uD55C \uAE30\uB3C4\uC778\uAC00\uC694?"), /*#__PURE__*/React.createElement("div", {
     className: "chips"
@@ -7569,13 +7530,14 @@ function PrayCompose({
     style: {
       margin: '6px 2px 0'
     }
-  }, due === ymd() && new Date().getHours() >= 8 ? '오늘 아침 알림 시간(8시)은 지났어요. 기도 탭에서는 "오늘!"로 맨 위에 보여요.' : `${fmtDate(due, true)} 아침 8시에 온 가족에게 "오늘 함께 기도해요 🙏" 알림이 가요.`)));
+  }, priv ? '그날 비공개 기도 맨 위에 "오늘!"로 보여요. 폰 알림은 가지 않아요.' : due === ymd() && new Date().getHours() >= 8 ? '오늘 아침 알림 시간(8시)은 지났어요. 기도 탭에서는 "오늘!"로 맨 위에 보여요.' : `${fmtDate(due, true)} 아침 8시에 온 가족에게 "오늘 함께 기도해요 🙏" 알림이 가요.`)));
 }
 function PrayTab() {
   const C = useC();
   const [view, setView] = useState('now');
   const [compose, setCompose] = useState(false);
-  const all = C.prayers;
+  const [priv, setPriv] = useState(false); // 공개 / 비공개 칸
+  const all = priv ? C.myPrayers : C.prayers;
   const now = all.filter(p => !p.answered_at);
   const done = all.filter(p => p.answered_at).sort((a, b) => b.answered_at.localeCompare(a.answered_at));
   const today = ymd();
@@ -7584,8 +7546,11 @@ function PrayTab() {
   const prayedToday = [...new Set(C.pmarks.filter(m => m.day === today).map(m => m.member_id))];
   useEffect(() => {
     if (C.prayFocus) {
-      const p = all.find(x => x.id === C.prayFocus);
-      if (p) setView(p.answered_at ? 'done' : 'now');
+      const p = C.prayers.find(x => x.id === C.prayFocus);
+      if (p) {
+        setPriv(false);
+        setView(p.answered_at ? 'done' : 'now');
+      }
     }
   }, [C.prayFocus]);
   return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
@@ -7597,11 +7562,44 @@ function PrayTab() {
   })), /*#__PURE__*/React.createElement("button", {
     className: "iconbtn",
     onClick: () => setCompose(true),
-    "aria-label": "\uAE30\uB3C4 \uB098\uB204\uAE30"
+    "aria-label": priv ? '비공개 기도 적기' : '기도 나누기'
   }, /*#__PURE__*/React.createElement(LIcon, {
     name: "square-pen",
     size: 26
   }))), /*#__PURE__*/React.createElement("div", {
+    className: "pad",
+    style: {
+      margin: '2px 0 12px'
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "seg"
+  }, /*#__PURE__*/React.createElement("button", {
+    className: !priv ? 'on' : '',
+    "aria-pressed": !priv,
+    onClick: () => setPriv(false)
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "ph-row"
+  }, /*#__PURE__*/React.createElement(LIcon, {
+    name: "users",
+    size: 18
+  }), "\uACF5\uAC1C")), /*#__PURE__*/React.createElement("button", {
+    className: priv ? 'on' : '',
+    "aria-pressed": priv,
+    onClick: () => setPriv(true)
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "ph-row"
+  }, /*#__PURE__*/React.createElement(LIcon, {
+    name: "lock",
+    size: 18
+  }), "\uBE44\uACF5\uAC1C")))), priv ? /*#__PURE__*/React.createElement("div", {
+    className: "pray-hero mine"
+  }, /*#__PURE__*/React.createElement("b", null, "\uB098\uB9CC \uBCF4\uB294 \uAE30\uB3C4\uC608\uC694"), /*#__PURE__*/React.createElement("span", null, "\uC2DD\uAD6C\uB4E4\uC5D0\uAC8C \uBCF4\uC774\uC9C0 \uC54A\uACE0, \uC54C\uB9BC\uB3C4 \uAC00\uC9C0 \uC54A\uC544\uC694"), /*#__PURE__*/React.createElement("button", {
+    className: "btn sm primary",
+    onClick: () => setCompose(true)
+  }, /*#__PURE__*/React.createElement(LIcon, {
+    name: "lock",
+    size: 18
+  }), "\uBE44\uACF5\uAC1C \uAE30\uB3C4 \uC801\uAE30")) : /*#__PURE__*/React.createElement("div", {
     className: "pray-hero"
   }, /*#__PURE__*/React.createElement("b", null, "\uAE30\uB3C4 \uC81C\uBAA9\uC744 \uB098\uB204\uACE0, \uC11C\uB85C\uB97C \uC704\uD574 \uAE30\uB3C4\uD574\uC694"), /*#__PURE__*/React.createElement("span", null, prayedToday.length ? `오늘 ${prayedToday.map(id => C.getM(id).name).join(', ')}${josa(C.getM(prayedToday[prayedToday.length - 1]).name, '이', '가').slice(-1)} 함께 기도했어요` : '오늘 첫 번째로 기도해 보세요'), /*#__PURE__*/React.createElement("button", {
     className: "btn sm primary",
@@ -7610,34 +7608,37 @@ function PrayTab() {
     name: "hand-heart",
     size: 18
   }), "\uAE30\uB3C4 \uB098\uB204\uAE30")), /*#__PURE__*/React.createElement("div", {
-    className: "pad",
+    className: "pad chips",
     style: {
       margin: '2px 0 10px'
     }
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "seg"
   }, /*#__PURE__*/React.createElement("button", {
-    className: view === 'now' ? 'on' : '',
+    className: 'chip' + (view === 'now' ? ' pon' : ''),
+    "aria-pressed": view === 'now',
     onClick: () => setView('now')
-  }, /*#__PURE__*/React.createElement("span", {
-    className: "ph-row"
   }, /*#__PURE__*/React.createElement(PrayHands, {
-    size: 22
-  }), "\uAE30\uB3C4 \uC911 ", now.length)), /*#__PURE__*/React.createElement("button", {
-    className: view === 'done' ? 'on' : '',
+    size: 20
+  }), "\uAE30\uB3C4 \uC911 ", now.length), /*#__PURE__*/React.createElement("button", {
+    className: 'chip' + (view === 'done' ? ' pon' : ''),
+    "aria-pressed": view === 'done',
     onClick: () => setView('done')
-  }, "\u2728 \uC751\uB2F5 \uB178\uD2B8 ", done.length))), !list.length && /*#__PURE__*/React.createElement("div", {
+  }, "\u2728 \uC751\uB2F5 \uB178\uD2B8 ", done.length)), !list.length && /*#__PURE__*/React.createElement("div", {
     className: "empty"
-  }, view === 'now' ? /*#__PURE__*/React.createElement(React.Fragment, null, "\uC544\uC9C1 \uAE30\uB3C4 \uC81C\uBAA9\uC774 \uC5C6\uC5B4\uC694.", /*#__PURE__*/React.createElement("br", null), /*#__PURE__*/React.createElement("span", {
+  }, view === 'now' ? /*#__PURE__*/React.createElement(React.Fragment, null, "\uC544\uC9C1 ", priv ? '적어 둔 기도가' : '기도 제목이', " \uC5C6\uC5B4\uC694.", /*#__PURE__*/React.createElement("br", null), /*#__PURE__*/React.createElement("span", {
     className: "small"
-  }, "\uC704\uC758 ", /*#__PURE__*/React.createElement("b", null, "\uAE30\uB3C4 \uB098\uB204\uAE30"), "\uB85C \uCCAB \uAE30\uB3C4 \uC81C\uBAA9\uC744 \uC62C\uB824 \uBCF4\uC138\uC694.")) : /*#__PURE__*/React.createElement(React.Fragment, null, "\uC544\uC9C1 \uC751\uB2F5 \uB178\uD2B8\uAC00 \uC5C6\uC5B4\uC694.", /*#__PURE__*/React.createElement("br", null), /*#__PURE__*/React.createElement("span", {
+  }, "\uC704\uC758 ", /*#__PURE__*/React.createElement("b", null, priv ? '비공개 기도 적기' : '기도 나누기'), "\uB85C \uCCAB \uAE30\uB3C4", priv ? '를 적어' : ' 제목을 올려', " \uBCF4\uC138\uC694.")) : /*#__PURE__*/React.createElement(React.Fragment, null, "\uC544\uC9C1 \uC751\uB2F5 \uB178\uD2B8\uAC00 \uC5C6\uC5B4\uC694.", /*#__PURE__*/React.createElement("br", null), /*#__PURE__*/React.createElement("span", {
     className: "small"
-  }, "\uAE30\uB3C4\uAC00 \uC774\uB8E8\uC5B4\uC9C0\uBA74 \uADF8 \uAE30\uB3C4 \uC81C\uBAA9\uC758 \u2022\u2022\u2022 \u2192 ", /*#__PURE__*/React.createElement("b", null, "\uC751\uB2F5\uB410\uC5B4\uC694"), "\uB97C \uB20C\uB7EC \uAC10\uC0AC\uB97C \uB098\uB220\uC694."))), list.map(p => /*#__PURE__*/React.createElement(PrayCard, {
+  }, "\uAE30\uB3C4\uAC00 \uC774\uB8E8\uC5B4\uC9C0\uBA74 \uADF8 \uAE30\uB3C4", priv ? '' : ' 제목', "\uC758 \u2022\u2022\u2022 \u2192 ", /*#__PURE__*/React.createElement("b", null, "\uC751\uB2F5\uB410\uC5B4\uC694"), "\uB97C \uB20C\uB7EC \uAC10\uC0AC\uB97C ", priv ? '적어요' : '나눠요', "."))), list.map(p => /*#__PURE__*/React.createElement(PrayCard, {
     key: p.id,
     p: p,
     focus: C.prayFocus === p.id
   })), /*#__PURE__*/React.createElement(PrayCompose, {
     open: compose,
+    startPriv: priv,
+    onSaved: v => {
+      setPriv(v);
+      setView('now');
+    },
     onClose: () => setCompose(false)
   }));
 }
@@ -7828,6 +7829,8 @@ const TABLE_KO = {
   polls: '투표',
   poll_votes: '투표에서 고른 것',
   comment_reacts: '댓글 마음',
+  gratitudes: '감사한줄',
+  my_prayers: '비공개 기도',
   memories: '추억',
   wishes: '바라는 것',
   event_tasks: '할 일',
@@ -9883,9 +9886,11 @@ function App() {
     polls: [],
     pvotes: [],
     creacts: [],
-    moods: []
+    gratitudes: [],
+    myPrayers: []
   });
-  const [moodOpen, setMoodOpen] = useState(null); // 오늘 내 마음 창: null 닫힘 · 'cells' · 'help'
+  const [gratDay, setGratDay] = useState(null);
+  const [gratList, setGratList] = useState(false); // 감사한줄: 쓰는 날(null 닫힘) · 모아 보기
   useEffect(() => {
     if (me) store.del('fz_mood_' + me);
   }, [me]); // 예전 '나만 보기' 흔적 지우기
@@ -9961,7 +9966,7 @@ function App() {
   }, [fontSize]);
   const loadAll = async () => {
     try {
-      const [ms, ps, rs, cs, ns, es, ls, qs, as, bk, pr, pk, nr, ny, pl, pv, cr, mo] = await Promise.all([db.list('members', 'select=*&order=sort,created_at,id'), db.list('posts', 'select=*&order=happened_on.desc,created_at.desc,id'), db.list('reactions', 'select=post_id,member_id,emoji,created_at&order=created_at,post_id,member_id,emoji'), db.list('comments', 'select=*&order=created_at,id'), db.list('notes', 'select=*&order=created_at,id'), db.list('events', 'select=*&order=event_date,id'), db.list('letters', 'select=*&order=created_at.desc,id'), db.list('questions', 'select=*&order=week_start.desc,id'), db.list('answers', 'select=*&order=created_at,id'), db.list('question_bank', 'select=*&order=created_at,id').catch(() => []), db.list('prayers', 'select=*&order=created_at.desc,id').catch(() => []), db.list('prayer_marks', 'select=*&order=created_at,prayer_id,member_id,day').catch(() => []), db.list('note_reacts', 'select=*&order=created_at,note_id,member_id').catch(() => []), db.list('note_replies', 'select=*&order=created_at,id').catch(() => []), db.list('polls', 'select=*&order=created_at.desc,id').catch(() => []), db.list('poll_votes', 'select=*&order=created_at,poll_id,member_id,opt').catch(() => []), db.list('comment_reacts', 'select=*&order=created_at,comment_id,member_id').catch(() => []), db.list('mood_checkins', `select=member_id,day,cell,word,updated_at&day=eq.${ymd()}&order=member_id`).catch(() => []) // 오늘 가족에게 보여 준 마음만
+      const [ms, ps, rs, cs, ns, es, ls, qs, as, bk, pr, pk, nr, ny, pl, pv, cr, gt, mp] = await Promise.all([db.list('members', 'select=*&order=sort,created_at,id'), db.list('posts', 'select=*&order=happened_on.desc,created_at.desc,id'), db.list('reactions', 'select=post_id,member_id,emoji,created_at&order=created_at,post_id,member_id,emoji'), db.list('comments', 'select=*&order=created_at,id'), db.list('notes', 'select=*&order=created_at,id'), db.list('events', 'select=*&order=event_date,id'), db.list('letters', 'select=*&order=created_at.desc,id'), db.list('questions', 'select=*&order=week_start.desc,id'), db.list('answers', 'select=*&order=created_at,id'), db.list('question_bank', 'select=*&order=created_at,id').catch(() => []), db.list('prayers', 'select=*&order=created_at.desc,id').catch(() => []), db.list('prayer_marks', 'select=*&order=created_at,prayer_id,member_id,day').catch(() => []), db.list('note_reacts', 'select=*&order=created_at,note_id,member_id').catch(() => []), db.list('note_replies', 'select=*&order=created_at,id').catch(() => []), db.list('polls', 'select=*&order=created_at.desc,id').catch(() => []), db.list('poll_votes', 'select=*&order=created_at,poll_id,member_id,opt').catch(() => []), db.list('comment_reacts', 'select=*&order=created_at,comment_id,member_id').catch(() => []), db.list('gratitudes', 'select=*&order=day.desc,member_id').catch(() => []), db.list('my_prayers', 'select=*&order=created_at.desc,id').catch(() => []) // 비공개 기도: 서버가 내 것만 준다
       ]);
       if (!ms.length && !(await db.rpc('is_family'))) {
         leave('가족 암호가 바뀌었어요. 새 암호를 넣어 주세요.');
@@ -9989,7 +9994,11 @@ function App() {
         polls: pl,
         pvotes: pv,
         creacts: cr,
-        moods: mo
+        gratitudes: gt,
+        myPrayers: mp.map(p => ({
+          ...p,
+          priv: true
+        }))
       });
       setLoaded(true);
       setLoadErr('');
@@ -10030,8 +10039,8 @@ function App() {
         if (manual) toast('사진 창구 스크립트를 새 버전으로 배포해야 해요');
         return false;
       }
-      const tables = ['members', 'posts', 'reactions', 'comments', 'notes', 'events', 'letters', 'questions', 'answers', 'question_bank', 'prayers', 'prayer_marks', 'memories', 'wishes', 'event_tasks', 'visits', 'views', 'app_settings', 'note_reacts', 'note_replies', 'polls', 'poll_votes', 'comment_reacts'];
-      const all = await Promise.all(tables.map(t => db.list(t, t === 'reactions' ? 'select=*&order=post_id,member_id,emoji' : t === 'prayer_marks' ? 'select=*&order=prayer_id,member_id,day' : t === 'poll_votes' ? 'select=*&order=poll_id,member_id,opt' : t === 'comment_reacts' ? 'select=*&order=comment_id,member_id' : t === 'visits' ? 'select=*&order=member_id,day' : t === 'views' ? 'select=*&order=item_id,member_id' : t === 'app_settings' ? 'select=*&order=k' : t === 'note_reacts' ? 'select=*&order=note_id,member_id' : undefined).catch(() => null)));
+      const tables = ['members', 'posts', 'reactions', 'comments', 'notes', 'events', 'letters', 'questions', 'answers', 'question_bank', 'prayers', 'prayer_marks', 'memories', 'wishes', 'event_tasks', 'visits', 'views', 'app_settings', 'note_reacts', 'note_replies', 'polls', 'poll_votes', 'comment_reacts', 'gratitudes', 'my_prayers'];
+      const all = await Promise.all(tables.map(t => db.list(t, t === 'reactions' ? 'select=*&order=post_id,member_id,emoji' : t === 'prayer_marks' ? 'select=*&order=prayer_id,member_id,day' : t === 'poll_votes' ? 'select=*&order=poll_id,member_id,opt' : t === 'comment_reacts' ? 'select=*&order=comment_id,member_id' : t === 'visits' || t === 'gratitudes' ? 'select=*&order=member_id,day' : t === 'views' ? 'select=*&order=item_id,member_id' : t === 'app_settings' ? 'select=*&order=k' : t === 'note_reacts' ? 'select=*&order=note_id,member_id' : undefined).catch(() => null)));
       /* 표를 못 읽었는데 빈 칸으로 저장하면, 그날의 멀쩡한 백업을 빈 백업으로 덮어쓴다 → 중요한 표를 하나라도 못 읽으면 이번 백업은 건너뛴다 */
       const CORE = ['members', 'posts', 'reactions', 'comments', 'notes', 'events', 'letters', 'questions', 'answers', 'question_bank', 'prayers'];
       const failed = tables.filter((t, i) => all[i] === null);
@@ -10042,6 +10051,22 @@ function App() {
         by: me
       };
       tables.forEach((t, i) => data[t] = all[i] || []);
+      /* 비공개 기도: 서버는 이 폰 주인의 것만 준다. 그런데 백업은 하루 한 파일이고 나중에 연 폰이 덮어쓰므로,
+         다른 식구의 비공개 기도는 가장 최근 백업에서 그대로 이어받는다 (화면에는 안 보인다). 내 것은 늘 지금 서버 것으로 바꾼다 */
+      try {
+        const last = ((await gw('bklist')).list || [])[0];
+        if (last) {
+          const f = await gw('get', {
+            id: last.id
+          });
+          const prev = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(f.data), c => c.charCodeAt(0))));
+          const minePrayersRead = !failed.includes('my_prayers');
+          const keep = (prev.my_prayers || []).filter(p => (p.author_id !== me || !minePrayersRead) && data.members.some(m => m.id === p.author_id) && !data.prayers.some(x => x.id === p.id) && !data.my_prayers.some(x => x.id === p.id));
+          data.my_prayers = [...data.my_prayers, ...keep];
+        }
+      } catch (e) {
+        failed.push('my_prayers(이어받기)');
+      }
       if (failed.length) data._failed = failed; // 덜 중요한 표만 못 읽은 경우: 백업은 하되 무엇이 빠졌는지 적어 둔다
       await gw('backup', {
         day: ymd(),
@@ -10368,38 +10393,20 @@ function App() {
   }, [posts, D, me, prevSeen, notiHide]);
   const newCount = activity.filter(x => x.isNew).length;
 
-  /* 오늘 내 마음 (서버 mood_checkins, 오늘 것) */
-  const todayKey = ymd();
-  const famMine = D.moods.find(x => x.member_id === me && x.day === todayKey);
-  const myMood = famMine && MOOD[famMine.cell] ? {
-    cell: famMine.cell,
-    word: famMine.word
-  } : null;
-  const saveMood = ({
-    cell,
-    word
-  }) => {
-    const day = ymd();
-    return write(async () => {
-      await db.upsert('mood_checkins', {
-        member_id: me,
-        day,
-        cell,
-        word: word || null,
-        updated_at: new Date().toISOString()
-      }, 'member_id,day');
-    }, '오늘 내 마음을 식구들에게 보여 줘요');
-  };
-  const clearMood = () => famMine ? write(() => db.del('mood_checkins', `member_id=eq.${me}&day=eq.${ymd()}`), '오늘 마음을 지웠어요') : Promise.resolve(true);
+  /* 감사한줄 */
+  const saveGrat = (day, content) => write(() => db.upsert('gratitudes', {
+    member_id: me,
+    day,
+    content,
+    updated_at: new Date().toISOString()
+  }, 'member_id,day'), '감사한줄을 남겼어요 🌱');
+  const delGrat = day => write(() => db.del('gratitudes', `member_id=eq.${me}&day=eq.${day}`), '지웠어요');
   const C = {
-    myMood,
-    saveMood,
-    clearMood,
-    openMood: s => setMoodOpen(s || 'cells'),
-    familyMood: id => {
-      const x = D.moods.find(m => m.member_id === id && m.day === todayKey);
-      return x && MOOD[x.cell] ? x : null;
-    },
+    gratitudes: D.gratitudes,
+    saveGrat,
+    delGrat,
+    openGrat: d => setGratDay(d),
+    openGratList: () => setGratList(true),
     me,
     members: D.members,
     posts,
@@ -10613,7 +10620,7 @@ function App() {
         toast('나 자신은 뺄 수 없어요');
         return;
       }
-      if (!window.confirm(`${josa(m.name, '을', '를')} 명단에서 뺄까요?\n\n쓴 소식·편지·댓글은 남지만, ${m.name}의 마음(이모지)·투표·기도했어요 기록·메모 답글·PIN 은 같이 지워지고 되돌릴 수 없어요.`)) return;
+      if (!window.confirm(`${josa(m.name, '을', '를')} 명단에서 뺄까요?\n\n쓴 소식·편지·댓글은 남지만, ${m.name}의 마음(이모지)·투표·기도했어요 기록·감사한줄·비공개 기도·메모 답글·PIN 은 같이 지워지고 되돌릴 수 없어요.`)) return;
       if (!window.confirm(`정말 ${josa(m.name, '을', '를')} 빼시겠어요?`)) return;
       if (await write(async () => {
         const r = await sb(`members?id=eq.${m.id}`, {
@@ -10746,14 +10753,48 @@ function App() {
     openLetters: () => setLettersOpen(true),
     openNoti: () => setNotiOpen(true),
     prayers: D.prayers,
+    myPrayers: D.myPrayers,
     pmarks: D.pmarks,
     prayFocus,
     openPray: id => {
       setTab('pray');
       setPrayFocus(id);
     },
+    /* 공개 ↔ 비공개 */
+    movePray: p => {
+      if (!window.confirm(p.priv ? '이 기도를 공개할까요?\n\n온 가족이 볼 수 있고, 식구들에게 알림이 가요.' : '이 기도를 비공개로 바꿀까요?\n\n이제부터 나만 볼 수 있어요. 식구들이 남긴 "기도했어요" 기록은 지워져요. 이미 간 알림과 지난 백업에는 남아 있어요.')) return;
+      write(() => db.rpc('prayer_move', {
+        p_id: p.id,
+        p_private: !p.priv
+      }), p.priv ? '공개로 바꿨어요. 온 가족이 함께 기도해요 🙏' : '비공개로 바꿨어요. 이제 나만 보여요 🔒');
+    },
     /* 🙏 기도했어요: 오늘 한 번 (다시 누르면 취소) */
     togglePray: async p => {
+      if (p.priv) {
+        // 비공개: 기도한 날을 내 기도 줄에만 적는다
+        const d0 = ymd(),
+          was = p.days || [],
+          did = was.includes(d0),
+          days = did ? was.filter(x => x !== d0) : [...was, d0];
+        const put = v => setD(d => ({
+          ...d,
+          myPrayers: d.myPrayers.map(x => x.id === p.id ? {
+            ...x,
+            days: v
+          } : x)
+        }));
+        put(days);
+        if (!did) toast('기도했어요 🙏');
+        try {
+          await db.patch('my_prayers', p.id, {
+            days
+          });
+        } catch (e) {
+          toast('저장하지 못했어요');
+          loadAll();
+        }
+        return;
+      }
       const day = ymd();
       const had = D.pmarks.some(m => m.prayer_id === p.id && m.member_id === me && m.day === day);
       setD(d => ({
@@ -11063,10 +11104,12 @@ function App() {
   }), /*#__PURE__*/React.createElement(QuestionSheet, {
     q: question,
     onClose: () => setQuestion(null)
-  }), /*#__PURE__*/React.createElement(MoodSheet, {
-    open: !!moodOpen,
-    start: moodOpen,
-    onClose: () => setMoodOpen(null)
+  }), /*#__PURE__*/React.createElement(GratitudeList, {
+    open: gratList,
+    onClose: () => setGratList(false)
+  }), /*#__PURE__*/React.createElement(GratitudeSheet, {
+    day: gratDay,
+    onClose: () => setGratDay(null)
   }), /*#__PURE__*/React.createElement(MemberEdit, {
     m: memberEdit,
     onClose: () => setMemberEdit(null)

@@ -76,6 +76,17 @@
     { id: 'pr3', author_id: M.g, kind: 'prayer', content: '손주들을 위한 아침 기도', audio_url: 'drive:v1#40', for_member: null, for_text: null, due_on: null, answered_at: null, answer_note: null, created_at: iso(-6) },
     { id: 'pr4', author_id: M.mo, kind: 'request', content: '외삼촌 새 직장 잘 구하게', audio_url: null, for_member: null, for_text: '외삼촌', due_on: null, answered_at: iso(-50), answer_note: '다음 주부터 출근하신대요! 함께 기도해 줘서 고마워요', created_at: iso(-400) });
   DB.prayer_marks.push({ prayer_id: 'pr1', member_id: M.da, day: ymd(T), created_at: iso(-3) }, { prayer_id: 'pr1', member_id: M.g, day: ymd(T), created_at: iso(-2) }, { prayer_id: 'pr2', member_id: M.mo, day: day(-1), created_at: iso(-26) }, { prayer_id: 'pr4', member_id: M.da, day: day(-20), created_at: iso(-480) });
+  /* 🌱 감사한줄 · 🔒 비공개 기도 (아빠 것 2개, 엄마 것 1개: 아빠에게는 안 보여야 한다) */
+  DB.gratitudes = [
+    { member_id: M.g, day: day(0), content: '무릎이 덜 아파서 텃밭에 나갔다 왔다', created_at: iso(-3), updated_at: iso(-3) },
+    { member_id: M.ji, day: day(0), content: '급식에 돈가스 나왔다!', created_at: iso(-1), updated_at: iso(-1) },
+    { member_id: M.da, day: day(-1), content: '퇴근길에 노을이 참 예뻤어요', created_at: iso(-26), updated_at: iso(-26) },
+    { member_id: M.mo, day: day(-1), content: '지우가 설거지를 도와줬어요', created_at: iso(-25), updated_at: iso(-25) },
+    { member_id: M.mo, day: day(-9), content: '오랜만에 친구랑 통화했어요', created_at: iso(-216), updated_at: iso(-216) }];
+  DB.my_prayers = [
+    { id: 'mp1', author_id: M.da, kind: 'request', content: '회사 일로 불안한 마음을 붙잡아 주세요', audio_url: null, for_member: M.da, for_text: null, due_on: null, answered_at: null, answer_note: null, days: [day(-2), day(-1)], created_at: iso(-60) },
+    { id: 'mp2', author_id: M.da, kind: 'request', content: '건강검진 결과가 괜찮기를', audio_url: null, for_member: M.da, for_text: null, due_on: null, answered_at: iso(-100), answer_note: '다 정상이래요. 감사합니다', days: [], created_at: iso(-300) },
+    { id: 'mp3', author_id: M.mo, kind: 'request', content: '엄마만 보는 기도', audio_url: null, for_member: null, for_text: null, due_on: null, answered_at: null, answer_note: null, days: [], created_at: iso(-10) }];
   /* 🗳 가족 투표: 진행 중(사진 보기·엄마/지우 투표·기타 의견) 1개, 끝난 것 1개 */
   DB.polls = [
     { id: 'v1', author_id: M.da, question: '이번 토요일 저녁 뭐 먹을까?', note: '다수결로 정해요! 동점이면 할머니 마음대로 ☺', options: [{ id: 'o1', text: '피자', photo: ph('pizza3') }, { id: 'o2', text: '삼겹살', photo: ph('bbq8') }, { id: 'o3', text: '엄마표 김밥', photo: ph('kimbap1') }], allow_other: true, multi: false, closes_on: day(2), closed_at: null, created_at: iso(-1.5) },
@@ -118,11 +129,14 @@
       if (tbl === 'rpc/restore_backup') { const b = JSON.parse(opt.body); if (b.p_pin !== window.__PIN) return J({ ok: false, error: '관리자 PIN이 맞지 않아요' }); return J({ ok: true, dry: b.p_dry, added: { posts: 2, comments: 1 } }); }
       if (tbl === 'rpc/set_admin_pin') { const b = JSON.parse(opt.body); if (window.__PIN && b.p_old !== window.__PIN) return J({ ok: false, error: '지금 PIN이 맞지 않아요' }); window.__PIN = b.p_new; return J({ ok: true }); }
       if (tbl === 'rpc/set_points') { const b = JSON.parse(opt.body); if (b.p_pin !== window.__PIN) return J({ ok: false, error: '관리자 PIN이 맞지 않아요' }); DB.app_settings = [{ k: 'points', v: b.p_rules }]; return J({ ok: true }); }
+      if (tbl === 'rpc/prayer_move') { const b = JSON.parse(opt.body), me = localStorage.getItem('fz_me'); const from = b.p_private ? 'prayers' : 'my_prayers', to = b.p_private ? 'my_prayers' : 'prayers'; const r = DB[from].find(x => x.id === b.p_id && x.author_id === me);
+        if (!r) return J({ message: '내 기도만 바꿀 수 있어요' }, 400); const { days, ...rest } = r; DB[from] = DB[from].filter(x => x !== r);
+        DB[to].push(b.p_private ? { ...rest, days: DB.prayer_marks.filter(k => k.prayer_id === r.id && k.member_id === me).map(k => k.day) } : { ...rest, created_at: new Date().toISOString() }); if (b.p_private) DB.prayer_marks = DB.prayer_marks.filter(k => k.prayer_id !== r.id); return J(null); }
       if (tbl.startsWith('rpc/')) { const fn = tbl.slice(4); return J(fn === 'family_ready' || fn === 'is_family' ? true : fn === 'ensure_week_q' ? window.__ensureWeek() : null); }
       const rows = DB[tbl] || (DB[tbl] = []);
       const filt = [...q.entries()].filter(([k]) => !['select', 'order', 'limit', 'offset', 'on_conflict'].includes(k));
       const match = r => filt.every(([k, v]) => v.startsWith('gte.') ? String(r[k]) >= v.slice(4) : v.startsWith('in.(') ? v.slice(4, -1).split(',').includes(String(r[k])) : v.startsWith('neq.') ? String(r[k]) !== decodeURIComponent(v.slice(4)) : String(r[k]) === decodeURIComponent(v.replace(/^eq\./, '')));
-      if (m === 'GET') { window.__gets = (window.__gets || 0) + 1; const off = +(q.get('offset') || 0), lim = +(q.get('limit') || 1e9); return J(rows.filter(match).slice(off, off + Math.min(lim, 1000))); }
+      if (m === 'GET') { window.__gets = (window.__gets || 0) + 1; const off = +(q.get('offset') || 0), lim = +(q.get('limit') || 1e9); return J(rows.filter(match).filter(r => tbl !== 'my_prayers' || r.author_id === localStorage.getItem('fz_me')).slice(off, off + Math.min(lim, 1000))); }
       if (m === 'POST') { const body = JSON.parse(opt.body); const arr = Array.isArray(body) ? body : [body]; const oc = q.get('on_conflict'); const out = [];
         arr.forEach(b => { if (oc && rows.some(r => oc.split(',').every(c => r[c] === b[c]))) { if (/merge/.test(opt.headers && opt.headers.Prefer || '')) Object.assign(rows.find(r => oc.split(',').every(c => r[c] === b[c])), b); return; } const row = { id: uid(), created_at: new Date().toISOString(), ...b }; if (tbl === 'posts') { row.tagged = row.tagged || []; row.photos = row.photos || []; row.happened_on = row.happened_on || ymd(new Date()); row.kind = row.kind || 'post'; row.ask_text = row.ask_text || ''; } rows.push(row); out.push(row); }); return J(out, 201); }
       if (m === 'PATCH') { const body = JSON.parse(opt.body); const out = rows.filter(match); out.forEach(r => Object.assign(r, body)); return J(out); }
@@ -136,7 +150,7 @@
       if (p.action === 'vchunk') { window.__VB = (window.__VB || 0) + atob(p.data).length; return J(p.start + atob(p.data).length >= p.total ? { ok: true, done: true, id: 'vid' + uid() } : { ok: true, done: false }); }
       if (p.action === 'vdone') return J({ ok: true, id: p.id });
       if (p.action === 'bklist') return J({ ok: true, list: [{ id: 'bk1', day: ymd(new Date()), size: 13287 }, { id: 'bk0', day: '2026-10-26', size: 13084 }] });
-      if (p.action === 'get' && /^bk/.test(p.id)) { const t = JSON.stringify({ app: 'THE FAMILY ZONE', saved_at: new Date().toISOString(), posts: DB.posts.slice(0, 2) }); return J({ ok: true, mime: 'application/json', data: btoa(unescape(encodeURIComponent(t))) }); }
+      if (p.action === 'get' && /^bk/.test(p.id)) { const t = (p.id === 'bk1' && window.__BACKUP) || JSON.stringify({ app: 'THE FAMILY ZONE', saved_at: new Date().toISOString(), posts: DB.posts.slice(0, 2) }); return J({ ok: true, mime: 'application/json', data: btoa(unescape(encodeURIComponent(t))) }); }
       if (p.action === 'upload') { const id = uid(); files[id] = { mime: p.mime, data: p.data }; if (p.kind === 'voice') return J({ ok: true, id }); const u = `data:${p.mime};base64,${p.data}`; return J({ ok: true, id, url: u, thumb: u }); }
       if (p.action === 'get') { const f = files[p.id]; return J(f ? { ok: true, mime: f.mime, data: f.data } : { ok: false, error: '없음' }); }
       if (p.action === 'delete') return J({ ok: true });

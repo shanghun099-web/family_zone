@@ -1840,118 +1840,85 @@ function PollCompose({ open, onClose }) {
   );
 }
 
-/* ═══════════ 💛 오늘 내 마음 ═══════════
-   여덟 칸 = 네 줄 × 두 칸. 왼쪽 = 마음이 힘듦 / 오른쪽 = 마음이 좋음, 위 → 아래 = 기운 많음 → 적음.
-   칸마다 쉬운 말 5개 (모두 40개). 말 자리는 한국어 감정 단어 연구 점수(VA-KOR: 박인조·민경환 2005 외 3편)로 점검했다.
-   원래 예일 '무드 미터' 표의 단어 배치·이름은 쓰지 않는다 (두 축 생각만 빌림).
-   · 고른 마음은 오늘 하루 식구들에게 보인다 = mood_checkins 표 (식구당 하루 한 줄, 서버가 오늘·어제 것만 보여 줌, 알림 없음, 백업에 넣지 않음)
-     ('나만 보기'는 2026-11-29 운영자 요청으로 뺐다 — 의미가 없어서)
-   · 진단처럼 보이지 않게: 점수·연속 기록·"안 골랐어요" 표시 없음. 힘든 칸이면 내 화면에만 '도움이 필요할 때' */
-const MOOD = {
-  r1: { nm: '화나요',   face: '😠', ds: '속이 확 끓어요',      c: '#E5574A', bg: '#FFCFC7', words: ['화나요', '짜증나요', '억울해요', '분해요', '무서워요'] },
-  y1: { nm: '신나요',   face: '🤩', ds: '날아갈 것 같아요',    c: '#E0A100', bg: '#FFE592', words: ['신나요', '설레요', '짜릿해요', '기뻐요', '즐거워요'] },
-  r2: { nm: '걱정돼요', face: '😟', ds: '마음이 조마조마해요', c: '#E5574A', bg: '#FFE2DD', words: ['걱정돼요', '긴장돼요', '초조해요', '불안해요', '속상해요'] },
-  y2: { nm: '행복해요', face: '😊', ds: '기분이 참 좋아요',    c: '#E0A100', bg: '#FFF4CF', words: ['행복해요', '반가워요', '뿌듯해요', '재밌어요', '감동했어요'] },
-  b1: { nm: '슬퍼요',   face: '😢', ds: '마음이 아파요',       c: '#4C7FE0', bg: '#E2EBFF', words: ['슬퍼요', '서운해요', '답답해요', '외로워요', '그리워요'] },
-  g1: { nm: '고마워요', face: '🥰', ds: '마음이 따뜻해요',     c: '#2F9E6B', bg: '#DDF3E7', words: ['고마워요', '감사해요', '따뜻해요', '든든해요', '다행이에요'] },
-  b2: { nm: '지쳤어요', face: '😩', ds: '기운이 하나도 없어요', c: '#4C7FE0', bg: '#CBDAFF', words: ['피곤해요', '지쳤어요', '힘이 없어요', '심심해요', '졸려요'] },
-  g2: { nm: '편안해요', face: '😌', ds: '조용하고 차분해요',    c: '#2F9E6B', bg: '#C4EAD4', words: ['편안해요', '느긋해요', '차분해요', '안심돼요', '포근해요'] }
-};
-const MOOD_ROWS = [['r1', 'y1'], ['r2', 'y2'], ['b1', 'g1'], ['b2', 'g2']];
-const moodHard = cell => cell && (cell[0] === 'r' || cell[0] === 'b');
-const moodWord = m => (m && (m.word || (MOOD[m.cell] || {}).nm)) || '';
-
-function MoodChip({ m }) {
-  const q = MOOD[m.cell]; if (!q) return null;
-  return <span className="md-chip" style={{ background: q.bg }}><i style={{ background: q.c }}/>{moodWord(m)}</span>;
-}
-
-function MoodCard() {
-  const C = useC(); const m = C.myMood;
-  if (!m) return (
-    <div className="md-card">
-      <div className="md-t"><span className="md-four"><i style={{ background: '#E0A100' }}/><i style={{ background: '#2F9E6B' }}/><i style={{ background: '#4C7FE0' }}/><i style={{ background: '#E5574A' }}/></span>오늘 마음은 어때요?</div>
-      <div className="md-s">어느 마음이든 괜찮아요. 안 골라도 돼요.</div>
-      <button className="btn primary block" onClick={() => C.openMood()}>💛 오늘 내 마음 고르기</button>
-    </div>
-  );
-  const q = MOOD[m.cell];
+/* ═══════════ 🌱 감사한줄 ═══════════
+   식구마다 하루 한 줄, 오늘 감사한 일을 적는다 (gratitudes 표: 식구+날짜에 한 줄).
+   온 가족이 보고 지난 것도 계속 남는다. 안 쓴 사람을 드러내거나 며칠 연속인지 세지 않는다. 폰 알림·포인트 없음, 백업에는 들어감.
+   2026-12-27 운영자 요청으로 '오늘 내 마음'(mood_checkins) 자리에 넣었다 */
+const GR_MAX = 100;
+function GratitudeCard() {
+  const C = useC(); const today = ymd();
+  const list = C.gratitudes.filter(g => g.day === today); const mine = list.find(g => g.member_id === C.me);
+  const others = list.filter(g => g.member_id !== C.me).sort((a, b) => a.created_at.localeCompare(b.created_at));
   return (
-    <div className="md-card">
-      <div className="md-t">오늘 내 마음</div>
-      <div className="md-mine" style={{ background: q.bg }}>
-        <span className="md-face">{q.face}</span>
-        <div className="grow"><b>{moodWord(m)}</b><span>👨‍👩‍👧 오늘 하루 식구들에게 보여요</span></div>
-        <button className="md-edit" onClick={() => C.openMood()}>고치기</button>
+    <section className="gr-card" aria-label="감사한줄">
+      <div className="gr-hd"><b>🌱 감사한줄</b>
+        {C.gratitudes.length > 0 && <button className="gr-all" onClick={C.openGratList}>모아 보기<LIcon name="chevron-right" size={17}/></button>}
       </div>
-      {moodHard(m.cell) && (
-        <div className="md-help">마음이 무거운 날도 있어요. 혼자 버겁다면 믿을 수 있는 식구나 전문가와 이야기해 보세요.
-          <button onClick={() => C.openMood('help')}>도움이 필요할 때 ›</button>
-        </div>
-      )}
+      {mine
+        ? <button className="gr-mine" onClick={() => C.openGrat(today)} aria-label="내 감사한줄 고치기">
+            <span className="grow"><small>오늘 나의 감사</small><b>{mine.content}</b></span><LIcon name="pencil" size={18}/>
+          </button>
+        : <>
+            <p className="gr-s">오늘 감사한 일 한 가지를 적어 보세요. 작은 일도 좋아요.</p>
+            <button className="btn primary block" onClick={() => C.openGrat(today)}><LIcon name="pencil" size={18}/>감사 한 줄 적기</button>
+          </>}
+      {others.length > 0 && <div className="gr-list">{others.map(g => <GratRow key={g.member_id} g={g}/>)}</div>}
+    </section>
+  );
+}
+function GratRow({ g }) {
+  const C = useC(); const m = C.getM(g.member_id); const mine = g.member_id === C.me;
+  return (
+    <div className="gr-row">
+      <Avatar m={m} size={34}/>
+      <div className="grow"><b>{m.name}</b><span>{g.content}</span></div>
+      {mine && <button className="iconbtn" onClick={() => C.openGrat(g.day)} aria-label={`${fmtDate(g.day)} 내 감사한줄 고치기`}><LIcon name="pencil" size={18}/></button>}
     </div>
   );
 }
 
-function MoodSheet({ open, start, onClose }) {
-  const C = useC();
-  const [step, setStep] = useState('cells'); const [cell, setCell] = useState(null); const [word, setWord] = useState(null);
-  const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    if (!open) return;
-    const m = C.myMood;
-    setStep(start === 'help' ? 'help' : 'cells'); setCell(m ? m.cell : null); setWord(m ? m.word || null : null);
-  }, [open]);
-  const q = cell && MOOD[cell];
-  /* 말을 누르면 바로 저장 (오늘 하루 식구들에게 보임) */
-  const pick = async w => { if (busy) return; setWord(w); setBusy(true); const ok = await C.saveMood({ cell, word: w }); setBusy(false); if (ok) onClose(); };
-  const remove = async () => { if (busy) return; setBusy(true); const ok = await C.clearMood(); setBusy(false); if (ok) onClose(); };
+/* 쓰기·고치기 (day: 고치는 날) */
+function GratitudeSheet({ day, onClose }) {
+  const C = useC(); const [t, setT] = useState(''); const [busy, setBusy] = useState(false);
+  const old = day ? C.gratitudes.find(g => g.member_id === C.me && g.day === day) : null;
+  const dict = useDictation(x => setT(s => joinText(s, x).slice(0, GR_MAX)));
+  useEffect(() => { if (day) { setT(old ? old.content : ''); setBusy(false); } }, [day]);
+  const text = t.replace(/\s+/g, ' ').trim();
+  const save = async () => { if (busy || !text) return; setBusy(true); const ok = await C.saveGrat(day, text); setBusy(false); if (ok) onClose(); };
+  const remove = async () => { if (busy || !window.confirm('이 감사한줄을 지울까요?')) return; setBusy(true); const ok = await C.delGrat(day); setBusy(false); if (ok) onClose(); };
   return (
-    <Sheet open={open} onClose={onClose} title={step === 'help' ? '도움이 필요할 때' : '지금 내 마음'}
-      right={step === 'words' ? <button className="md-back" onClick={() => setStep('cells')}>‹ 뒤로</button> : null}>
-      {step === 'cells' && (<>
-        <p className="md-lead">가장 가까운 칸을 눌러 주세요. 들어가서 말을 골라요.</p>
-        <div className="md-ax md-ax2"><span>마음이 힘들어요</span><span>마음이 좋아요</span></div>
-        <div className="md-ax">⬆ 기운이 많아요</div>
-        <div className="md-grid">
-          {MOOD_ROWS.map((r, i) => (
-            <React.Fragment key={i}>
-              {i === 2 && <div className="md-mid"/>}
-              {r.map(k => { const x = MOOD[k]; return (
-                <button key={k} className={'md-cell' + (cell === k ? ' on' : '')} style={{ background: x.bg }} onClick={() => { if (cell !== k) setWord(null); setCell(k); setStep('words'); }}>
-                  <span className="md-h"><span className="md-face">{x.face}</span><b>{x.nm}</b><span className="md-go">›</span></span>
-                  <span className="md-peek">{x.words.map(w => <span key={w}>{w}</span>)}</span>
-                </button>); })}
-            </React.Fragment>
-          ))}
+    <Sheet open={!!day} onClose={() => { if (!busy) onClose(); }} title="감사한줄" right={<button className="hdbtn" disabled={busy || !text} onClick={save}>{busy ? <span className="spin dark"/> : '저장'}</button>}>
+      <div className="field">
+        <label htmlFor="gr-in">{day === ymd() ? '오늘 감사한 일은 무엇인가요?' : `${fmtDate(day)}에 감사한 일`}</label>
+        <textarea id="gr-in" className="input" rows={3} maxLength={GR_MAX} placeholder="예: 아침에 엄마가 끓여 준 미역국이 따뜻했어요" value={t} onChange={e => setT(e.target.value)}/>
+        <div className="gr-under"><MicButton dict={dict}/><span className="small muted">{t.length}/{GR_MAX}</span></div>
+      </div>
+      <p className="small muted" style={{ margin: '0 2px 12px' }}>온 가족이 함께 봐요. 하루에 한 줄이고, 언제든 고칠 수 있어요.</p>
+      {old && <button className="btn soft block danger" disabled={busy} onClick={remove}><LIcon name="trash-2" size={18}/>지우기</button>}
+    </Sheet>
+  );
+}
+
+/* 모아 보기: 날짜별로 */
+function GratitudeList({ open, onClose }) {
+  const C = useC(); const [who, setWho] = useState('all'); const [n, setN] = useState(30);
+  useEffect(() => { if (open) { setWho('all'); setN(30); } }, [open]);
+  if (!open) return null;
+  const rows = C.gratitudes.filter(g => who === 'all' || g.member_id === who);
+  const days = [...new Set(rows.map(g => g.day))].sort((a, b) => b.localeCompare(a));
+  return (
+    <Sheet open={open} onClose={onClose} full title="🌱 감사한줄 모아 보기">
+      <div className="chips" style={{ marginBottom: 14 }}>
+        <button type="button" className={'chip' + (who === 'all' ? ' on' : '')} aria-pressed={who === 'all'} onClick={() => setWho('all')}>모두</button>
+        {C.members.map(m => <button type="button" key={m.id} className={'chip' + (who === m.id ? ' on' : '')} aria-pressed={who === m.id} onClick={() => setWho(m.id)}>{m.emoji} {m.name}</button>)}
+      </div>
+      {!days.length && <div className="empty">아직 적은 감사가 없어요.</div>}
+      {days.slice(0, n).map(d => (
+        <div key={d} className="gr-day"><h4>{relDay(d) === fmtDate(d) ? fmtDate(d) : `${relDay(d)} · ${fmtDate(d)}`}</h4>
+          {rows.filter(g => g.day === d).sort((a, b) => a.created_at.localeCompare(b.created_at)).map(g => <GratRow key={g.member_id} g={g}/>)}
         </div>
-        <div className="md-ax">⬇ 기운이 적어요</div>
-        <div className="md-acts">
-          {C.myMood
-            ? <button className="btn soft md-del" disabled={busy} onClick={remove}>오늘 마음 지우기</button>
-            : <button className="btn soft" onClick={() => { onClose(); C.toast('괜찮아요. 다음에 골라도 돼요'); }}>잘 모르겠어요</button>}
-          <button className="btn primary" onClick={onClose}>닫기</button>
-        </div>
-      </>)}
-      {step === 'words' && q && (<>
-        <div className="md-pv" style={{ background: q.bg }}><span className="md-face">{q.face}</span><div><b>{q.nm}</b><span>{q.ds}</span></div></div>
-        <p className="md-lead">더 가까운 말을 골라 주세요. 고르면 오늘 하루 식구들에게 보여요.</p>
-        <div className="md-words">
-          {q.words.map(w => <button key={w} disabled={busy} className={'md-w' + (word === w ? ' on' : '')} style={{ background: q.bg }} onClick={() => pick(w)}>{w}{word === w && <span>✔</span>}</button>)}
-          <button className="md-w none" disabled={busy} onClick={() => pick(null)}>말은 안 고를래요 ({q.nm})</button>
-        </div>
-        <p className="md-foot">마음 색은 진단이 아니에요. 내일이면 사라지고, 바뀌면 언제든 고칠 수 있어요.</p>
-      </>)}
-      {step === 'help' && (<>
-        <p className="md-lead">마음 색은 진단 결과가 아니에요. 힘든 마음이 이어지거나 잠·식사·하루 생활이 어려우면 도움을 청해 보세요. 모두 24시간이에요.</p>
-        <div className="md-nums">
-          <a href="tel:109"><span>자살예방 상담전화</span><b>109</b></a>
-          <a href="tel:15770199"><span>정신건강 위기상담</span><b>1577-0199</b></a>
-          <a href="tel:1388"><span>청소년 상담 (9~24세·부모)</span><b>1388</b></a>
-        </div>
-        <p className="md-foot">이 화면은 나에게만 보여요. 식구에게 알림이 가지 않아요.</p>
-        <div className="md-acts one"><button className="btn primary" onClick={onClose}>닫기</button></div>
-      </>)}
+      ))}
+      {days.length > n && <button className="btn soft block" onClick={() => setN(x => x + 30)}>더 보기</button>}
     </Sheet>
   );
 }
@@ -2015,12 +1982,11 @@ function HomeTab() {
               {mine && !has && <span className="addp"><LIcon name="plus" size={13} sw={3}/></span>}
               {bd !== null && bd <= 7 && !(mine && !has) && <span className="mini">🎂{ddayText(bd)}</span>}
               <span className="lb">{mine ? '내 스토리' : m.name}</span>
-              {C.familyMood(m.id) && <MoodChip m={C.familyMood(m.id)}/>}
             </button>
           );
         })}
       </div>
-      <MoodCard/>
+      <GratitudeCard/>
       {wq && <QHeroReplay wq={wq}/>}
       <InstallCard/>
       <PushCard/>
@@ -2723,14 +2689,17 @@ function QuestionSheet({ q, onClose }) {
    - 기도 제목(request): 글·말·목소리로 나누고, 누구를 위한 기도인지·그날(시험날 등)을 정한다
    - 목소리 기도(prayer): 식구를 위해 드린 기도를 목소리 그대로 남긴다
    - 🙏 기도했어요: 하루 한 번씩 쌓인다 (prayer_marks) · ✨ 응답됐어요: 감사 한 줄과 함께 응답 노트로
-   - 그날 아침 8시엔 서버가 온 가족에게 "오늘 함께 기도해요" 알림 */
+   - 그날 아침 8시엔 서버가 온 가족에게 "오늘 함께 기도해요" 알림
+   - 🔒 비공개 기도: my_prayers 표에 따로 둔다 (p.priv). 서버가 쓴 사람에게만 주고 홈·알림·포인트·가족 책에 안 나온다. 드라이브 백업에는 들어간다 (운영자 요청).
+     기도한 날은 그 줄의 days 에 쌓는다. 공개 ↔ 비공개는 서버 함수 prayer_move 로 옮긴다 */
+const prayTable = p => p.priv ? 'my_prayers' : 'prayers';
 const prayFor = (C, p) => p.for_member ? C.getM(p.for_member).name : (p.for_text || '');
 function PrayCard({ p, focus, feed }) {
   const C = useC(); const a = C.getM(p.author_id); const [menu, setMenu] = useState(false); const [ans, setAns] = useState(false); const [editing, setEditing] = useState(false);
   const ref = useRef(null);
   useEffect(() => { if (focus && ref.current) setTimeout(() => ref.current.scrollIntoView({ behavior: 'smooth', block: 'center' }), 200); }, [focus]);
   useViewed(ref, p.id, 'pray', p.author_id);
-  const marks = C.pmarks.filter(m => m.prayer_id === p.id);
+  const marks = p.priv ? (p.days || []).map(day => ({ member_id: C.me, day })) : C.pmarks.filter(m => m.prayer_id === p.id);
   const who = [...new Set(marks.map(m => m.member_id))];
   const today = ymd(); const todayWho = [...new Set(marks.filter(m => m.day === today).map(m => m.member_id))];
   const iDid = todayWho.includes(C.me);
@@ -2742,9 +2711,10 @@ function PrayCard({ p, focus, feed }) {
       <div className="pray-hd">
         <Avatar m={a} size={38} onClick={() => C.openProfile(a.id)}/>
         <div className="grow">
-          <div><b>{a.name}</b>{voice ? '의 목소리 기도 🎙' : '의 기도 제목'}</div>
+          <div>{p.priv ? <b>{voice ? '나의 목소리 기도 🎙' : '나의 기도'}</b> : <><b>{a.name}</b>{voice ? '의 목소리 기도 🎙' : '의 기도 제목'}</>}</div>
           <div className="pray-tags">
             <span>{relTime(p.created_at)}</span>
+            {p.priv && <span className="tag lock"><LIcon name="lock" size={13}/>나만 보기</span>}
             <span className="tag ph-row"><PrayHands size={15}/>{fw ? `${josa(fw, '을', '를')} 위해` : '온 가족을 위해'}</span>
             {p.due_on && !p.answered_at && <span className={'tag' + (due === 0 ? ' today' : '')}>📅 {due === 0 ? '오늘!' : due > 0 ? `${fmtDate(p.due_on)} · D-${due}` : fmtDate(p.due_on)}</span>}
           </div>
@@ -2755,16 +2725,17 @@ function PrayCard({ p, focus, feed }) {
       {p.audio_url && <div style={{ padding: '0 16px 8px' }}><VoicePlayer src={p.audio_url}/></div>}
       {p.answered_at && <div className="pray-ans">✨ <b>응답됐어요</b> · {fmtDate(ymd(new Date(p.answered_at)), true)}{p.answer_note && <div>“{p.answer_note}”</div>}</div>}
       <div className="pray-ft">
-        <span className="qh-faces">{who.slice(0, 6).map(id => <span key={id}><Avatar m={C.getM(id)} size={24}/></span>)}</span>
-        <span className="grow small muted">{marks.length ? `${marks.length}번 함께 기도했어요${todayWho.length ? ` · 오늘 ${todayWho.map(id => C.getM(id).name).join(', ')}` : ''}` : '아직 아무도 기도하지 않았어요'}</span>
+        {!p.priv && <span className="qh-faces">{who.slice(0, 6).map(id => <span key={id}><Avatar m={C.getM(id)} size={24}/></span>)}</span>}
+        <span className="grow small muted">{p.priv ? (marks.length ? `${marks.length}번 기도했어요` : '아직 기도하지 않았어요') : marks.length ? `${marks.length}번 함께 기도했어요${todayWho.length ? ` · 오늘 ${todayWho.map(id => C.getM(id).name).join(', ')}` : ''}` : '아직 아무도 기도하지 않았어요'}</span>
         {!p.answered_at && <button className={'pray-btn' + (iDid ? ' on' : '')} onClick={() => C.togglePray(p)}>{iDid ? '오늘 기도했어요 ✓' : <span className="ph-row"><PrayHands size={20}/>{voice ? '아멘' : '기도했어요'}</span>}</button>}
       </div>
-      <Sheet open={menu} onClose={() => setMenu(false)} title={voice ? '목소리 기도' : '기도 제목'}>
+      <Sheet open={menu} onClose={() => setMenu(false)} title={p.priv ? '나의 기도' : voice ? '목소리 기도' : '기도 제목'}>
         <div style={{ display: 'grid', gap: 8 }}>
           <button className="btn soft block" onClick={() => { setMenu(false); setEditing(true); }}><LIcon name="pencil" size={18}/>글 고치기</button>
-          {!voice && !p.answered_at && <button className="btn soft block" onClick={() => { setMenu(false); setAns(true); }}>✨ 응답됐어요 (감사 나누기)</button>}
-          {p.answered_at && <button className="btn soft block" onClick={() => { setMenu(false); C.write(() => db.patch('prayers', p.id, { answered_at: null, answer_note: null }), '다시 기도 중으로 옮겼어요'); }}>다시 기도 중으로 옮기기</button>}
-          <button className="btn soft block danger" onClick={() => { setMenu(false); if (window.confirm('이 기도를 지울까요?')) { C.write(() => db.del('prayers', `id=eq.${p.id}`), '지웠어요').then(ok => { const id = ok && driveId(p.audio_url); if (id) gw('delete', { id }).catch(() => {}); }); } }}><LIcon name="trash-2" size={18}/>지우기</button>
+          {!voice && !p.answered_at && <button className="btn soft block" onClick={() => { setMenu(false); setAns(true); }}>✨ 응답됐어요 ({p.priv ? '감사 적기' : '감사 나누기'})</button>}
+          <button className="btn soft block" onClick={() => { setMenu(false); C.movePray(p); }}><LIcon name={p.priv ? 'users' : 'lock'} size={18}/>{p.priv ? '공개로 바꾸기 (온 가족과 나누기)' : '비공개로 바꾸기 (나만 보기)'}</button>
+          {p.answered_at && <button className="btn soft block" onClick={() => { setMenu(false); C.write(() => db.patch(prayTable(p), p.id, { answered_at: null, answer_note: null }), '다시 기도 중으로 옮겼어요'); }}>다시 기도 중으로 옮기기</button>}
+          <button className="btn soft block danger" onClick={() => { setMenu(false); if (window.confirm('이 기도를 지울까요?')) { C.write(() => db.del(prayTable(p), `id=eq.${p.id}`), '지웠어요').then(ok => { const id = ok && driveId(p.audio_url); if (id) gw('delete', { id }).catch(() => {}); }); } }}><LIcon name="trash-2" size={18}/>지우기</button>
         </div>
       </Sheet>
       <PrayAnswer p={ans ? p : null} onClose={() => setAns(false)}/>
@@ -2777,23 +2748,23 @@ function PrayCard({ p, focus, feed }) {
 function PrayAnswer({ p, onClose }) {
   const C = useC(); const [t, setT] = useState(''); const dict = useDictation(x => setT(s => joinText(s, x)));
   useEffect(() => { if (p) setT(''); }, [p]);
-  const save = async () => { if (await C.write(() => db.patch('prayers', p.id, { answered_at: new Date().toISOString(), answer_note: t.trim() || null }), '응답 노트에 담았어요 ✨')) onClose(); };
+  const save = async () => { if (await C.write(() => db.patch(prayTable(p), p.id, { answered_at: new Date().toISOString(), answer_note: t.trim() || null }), '응답 노트에 담았어요 ✨')) onClose(); };
   return (
     <Sheet open={!!p} onClose={onClose} title="✨ 응답됐어요" right={<button className="hdbtn" onClick={save}>저장</button>}>
       {p && <>
         <p className="small muted" style={{ marginTop: 0 }}>“{p.content || '목소리 기도'}”</p>
         <div className="field"><label>감사 한 줄 <span className="muted" style={{ fontWeight: 400 }}>(선택)</span></label>
-          <textarea className="input" rows={3} placeholder="예: 수술 잘 끝났어요. 함께 기도해 줘서 고마워요" value={t} onChange={e => setT(e.target.value)}/>
+          <textarea className="input" rows={3} placeholder={p.priv ? '예: 마음이 한결 편안해졌어요. 감사합니다' : '예: 수술 잘 끝났어요. 함께 기도해 줘서 고마워요'} value={t} onChange={e => setT(e.target.value)}/>
           <div style={{ marginTop: 8 }}><MicButton dict={dict}/></div></div>
-        <p className="small muted">응답 노트에 차곡차곡 쌓이고, 연말 가족 책에도 실려요. 온 가족에게 알림이 가요.</p>
+        <p className="small muted">{p.priv ? '비공개 기도의 응답 노트에 쌓여요. 나만 볼 수 있어요.' : '응답 노트에 차곡차곡 쌓이고, 연말 가족 책에도 실려요. 온 가족에게 알림이 가요.'}</p>
       </>}
     </Sheet>
   );
 }
 
 /* 기도 나누기 (기도 제목 / 목소리 기도) */
-function PrayCompose({ open, onClose, edit }) {
-  const C = useC();
+function PrayCompose({ open, onClose, edit, startPriv, onSaved }) {
+  const C = useC(); const [priv, setPriv] = useState(false);   // 🔒 비공개 (고칠 때는 그 기도의 것 그대로)
   const [kind, setKind] = useState('request'); const [text, setText] = useState(''); const [voice, setVoice] = useState(null);
   const [keep, setKeep] = useState(null);   // 고칠 때: 이미 남긴 목소리 (빼면 null)
   const [forWho, setForWho] = useState(''); const [other, setOther] = useState(''); const [due, setDue] = useState(''); const [busy, setBusy] = useState(false);
@@ -2801,6 +2772,7 @@ function PrayCompose({ open, onClose, edit }) {
   useEffect(() => {
     if (!open) return;
     const e = edit;
+    setPriv(e ? !!e.priv : !!startPriv);
     setKind(e ? e.kind : 'request'); setText(e ? e.content || '' : ''); setVoice(null); setKeep(e ? e.audio_url || null : null);
     setForWho(e ? (e.for_member || (e.for_text ? 'other' : '')) : ''); setOther(e ? e.for_text || '' : ''); setDue(e ? e.due_on || '' : ''); setBusy(false);
   }, [open]);
@@ -2812,22 +2784,29 @@ function PrayCompose({ open, onClose, edit }) {
       const row = { kind, content: text.trim() || (kind === 'prayer' && voice && voice.text ? voice.text : ''), audio_url: audio,
         for_member: forWho && forWho !== 'other' ? forWho : null, for_text: forWho === 'other' ? (other.trim() || null) : null, due_on: kind === 'request' && due ? due : null };
       if (edit) {   // 고치기: 바뀐 목소리면 옛 녹음은 드라이브에서 지운다
-        const ok = await C.write(() => db.patch('prayers', edit.id, row), '기도를 고쳤어요');
+        const ok = await C.write(() => db.patch(prayTable(edit), edit.id, row), '기도를 고쳤어요');
         if (ok) { if (edit.audio_url && edit.audio_url !== audio) { const id = driveId(edit.audio_url); if (id) gw('delete', { id }).catch(() => {}); } onClose(); } else setBusy(false);
         return;
       }
-      if (await C.write(() => db.add('prayers', { ...row, author_id: C.me }), kind === 'prayer' ? '목소리 기도를 남겼어요 🎙' : '기도 제목을 나눴어요 🙏')) onClose(); else setBusy(false);
+      if (await C.write(() => db.add(prayTable({ priv }), { ...row, author_id: C.me }), priv ? '비공개로 적어 두었어요 🔒' : kind === 'prayer' ? '목소리 기도를 남겼어요 🎙' : '기도 제목을 나눴어요 🙏')) { if (onSaved) onSaved(priv); onClose(); } else setBusy(false);
     } catch (e) { setBusy(false); C.toast('올리지 못했어요: ' + e.message); }
   };
   return (
-    <Sheet open={open} onClose={() => { if (!busy) onClose(); }} full title={edit ? '기도 고치기' : '기도 나누기'} right={<button className="hdbtn" disabled={!can} onClick={submit}>{busy ? <span className="spin dark"/> : edit ? '저장' : '올리기'}</button>}>
+    <Sheet open={open} onClose={() => { if (!busy) onClose(); }} full title={edit ? '기도 고치기' : priv ? '비공개 기도' : '기도 나누기'} right={<button className="hdbtn" disabled={!can} onClick={submit}>{busy ? <span className="spin dark"/> : edit || priv ? '저장' : '올리기'}</button>}>
+      {!edit && <div className="field">
+        <label>누가 볼 수 있나요?</label>
+        <div className="pv-pick">
+          <button type="button" className={!priv ? 'on' : ''} aria-pressed={!priv} onClick={() => setPriv(false)}><LIcon name="users" size={22}/><b>공개</b><span>온 가족이 함께 기도</span></button>
+          <button type="button" className={priv ? 'on' : ''} aria-pressed={priv} onClick={() => setPriv(true)}><LIcon name="lock" size={22}/><b>비공개</b><span>나만 보기 · 알림 없음</span></button>
+        </div>
+      </div>}
       {!edit && <div className="seg" style={{ marginBottom: 16 }}>
-        <button className={kind === 'request' ? 'on' : ''} onClick={() => setKind('request')}><span className="ph-row"><PrayHands size={20}/>기도 제목 나누기</span></button>
-        <button className={kind === 'prayer' ? 'on' : ''} onClick={() => setKind('prayer')}>🎙 목소리 기도 남기기</button>
+        <button className={kind === 'request' ? 'on' : ''} onClick={() => setKind('request')}><span className="ph-row"><PrayHands size={20}/>{priv ? '글로 적기' : '기도 제목 나누기'}</span></button>
+        <button className={kind === 'prayer' ? 'on' : ''} onClick={() => setKind('prayer')}>🎙 {priv ? '목소리로 남기기' : '목소리 기도 남기기'}</button>
       </div>}
       {kind === 'request' ? (
         <div className="field">
-          <label>어떤 기도가 필요하세요?</label>
+          <label>{priv ? '어떤 기도를 드리고 싶으세요?' : '어떤 기도가 필요하세요?'}</label>
           <textarea className="input" rows={4} placeholder="예: 지온이 수학 시험 잘 보게 / 할머니 무릎 수술 잘 되게" value={text} onChange={e => setText(e.target.value)}/>
           <div style={{ marginTop: 8 }}><MicButton dict={dict}/></div>
           <div style={{ marginTop: 10 }}>
@@ -2838,14 +2817,15 @@ function PrayCompose({ open, onClose, edit }) {
         </div>
       ) : (
         <div className="field">
-          <label>식구를 위해 드리는 기도를 목소리로 남겨요</label>
-          <p className="small muted" style={{ margin: '0 0 8px' }}>할머니·할아버지의 기도는 오래오래 들을 수 있는 보물이 돼요. 내 프로필의 <b>목소리</b>에도 모여요.</p>
+          <label>{priv ? '나의 기도를 목소리로 남겨요' : '식구를 위해 드리는 기도를 목소리로 남겨요'}</label>
+          {!priv && <p className="small muted" style={{ margin: '0 0 8px' }}>할머니·할아버지의 기도는 오래오래 들을 수 있는 보물이 돼요. 내 프로필의 <b>목소리</b>에도 모여요.</p>}
           {voice ? <div className="row gap"><div className="vp"><span className="vp-b"><LIcon name="check" size={16} stroke="#fff"/></span><div className="wave"/><small>{fmtSec(voice.sec)}</small></div><button className="btn sm soft" onClick={() => setVoice(null)}>다시 녹음</button></div>
             : keep ? <div className="row gap"><VoicePlayer src={keep}/><button className="btn sm soft" onClick={() => setKeep(null)}>다시 녹음</button></div>
             : <RecordButton block label="🎙 기도 녹음하기" onDone={async r => { setVoice(r); }}/>}
           <input className="input" style={{ marginTop: 10 }} placeholder="한 줄 (선택) 예: 손주들을 위한 아침 기도" value={text} onChange={e => setText(e.target.value)}/>
         </div>
       )}
+      {priv && <p className="small muted" style={{ margin: '-6px 2px 16px' }}>앱에서는 나만 볼 수 있어요. 잃어버리지 않게 가족 드라이브 백업에도 담겨서, 드라이브를 관리하는 식구는 열 수 있어요.</p>}
       <div className="field">
         <label>누구를 위한 기도인가요?</label>
         <div className="chips">
@@ -2859,7 +2839,7 @@ function PrayCompose({ open, onClose, edit }) {
         <div className="field">
           <label>그날이 있나요? <span className="muted" style={{ fontWeight: 400 }}>(선택 · 시험날, 수술날, 면접날)</span></label>
           <input type="date" className="input" min={ymd()} value={due} onChange={e => setDue(e.target.value)}/>
-          {due && <p className="small muted" style={{ margin: '6px 2px 0' }}>{due === ymd() && new Date().getHours() >= 8 ? '오늘 아침 알림 시간(8시)은 지났어요. 기도 탭에서는 "오늘!"로 맨 위에 보여요.' : `${fmtDate(due, true)} 아침 8시에 온 가족에게 "오늘 함께 기도해요 🙏" 알림이 가요.`}</p>}
+          {due && <p className="small muted" style={{ margin: '6px 2px 0' }}>{priv ? '그날 비공개 기도 맨 위에 "오늘!"로 보여요. 폰 알림은 가지 않아요.' : due === ymd() && new Date().getHours() >= 8 ? '오늘 아침 알림 시간(8시)은 지났어요. 기도 탭에서는 "오늘!"로 맨 위에 보여요.' : `${fmtDate(due, true)} 아침 8시에 온 가족에게 "오늘 함께 기도해요 🙏" 알림이 가요.`}</p>}
         </div>
       )}
     </Sheet>
@@ -2868,33 +2848,44 @@ function PrayCompose({ open, onClose, edit }) {
 
 function PrayTab() {
   const C = useC(); const [view, setView] = useState('now'); const [compose, setCompose] = useState(false);
-  const all = C.prayers;
+  const [priv, setPriv] = useState(false);   // 공개 / 비공개 칸
+  const all = priv ? C.myPrayers : C.prayers;
   const now = all.filter(p => !p.answered_at); const done = all.filter(p => p.answered_at).sort((a, b) => b.answered_at.localeCompare(a.answered_at));
   const today = ymd();
   const todays = now.filter(p => p.due_on === today);
   const list = view === 'now' ? [...todays, ...now.filter(p => p.due_on !== today)] : done;
   const prayedToday = [...new Set(C.pmarks.filter(m => m.day === today).map(m => m.member_id))];
-  useEffect(() => { if (C.prayFocus) { const p = all.find(x => x.id === C.prayFocus); if (p) setView(p.answered_at ? 'done' : 'now'); } }, [C.prayFocus]);
+  useEffect(() => { if (C.prayFocus) { const p = C.prayers.find(x => x.id === C.prayFocus); if (p) { setPriv(false); setView(p.answered_at ? 'done' : 'now'); } } }, [C.prayFocus]);
   return (
     <>
       <div className="topbar">
         <span className="h1 ph-row">함께 기도해요 <PrayHands size={34}/></span>
-        <button className="iconbtn" onClick={() => setCompose(true)} aria-label="기도 나누기"><LIcon name="square-pen" size={26}/></button>
+        <button className="iconbtn" onClick={() => setCompose(true)} aria-label={priv ? '비공개 기도 적기' : '기도 나누기'}><LIcon name="square-pen" size={26}/></button>
       </div>
-      <div className="pray-hero">
-        <b>기도 제목을 나누고, 서로를 위해 기도해요</b>
-        <span>{prayedToday.length ? `오늘 ${prayedToday.map(id => C.getM(id).name).join(', ')}${josa(C.getM(prayedToday[prayedToday.length - 1]).name, '이', '가').slice(-1)} 함께 기도했어요` : '오늘 첫 번째로 기도해 보세요'}</span>
-        <button className="btn sm primary" onClick={() => setCompose(true)}><LIcon name="hand-heart" size={18}/>기도 나누기</button>
-      </div>
-      <div className="pad" style={{ margin: '2px 0 10px' }}>
+      <div className="pad" style={{ margin: '2px 0 12px' }}>
         <div className="seg">
-          <button className={view === 'now' ? 'on' : ''} onClick={() => setView('now')}><span className="ph-row"><PrayHands size={22}/>기도 중 {now.length}</span></button>
-          <button className={view === 'done' ? 'on' : ''} onClick={() => setView('done')}>✨ 응답 노트 {done.length}</button>
+          <button className={!priv ? 'on' : ''} aria-pressed={!priv} onClick={() => setPriv(false)}><span className="ph-row"><LIcon name="users" size={18}/>공개</span></button>
+          <button className={priv ? 'on' : ''} aria-pressed={priv} onClick={() => setPriv(true)}><span className="ph-row"><LIcon name="lock" size={18}/>비공개</span></button>
         </div>
       </div>
-      {!list.length && <div className="empty">{view === 'now' ? <>아직 기도 제목이 없어요.<br/><span className="small">위의 <b>기도 나누기</b>로 첫 기도 제목을 올려 보세요.</span></> : <>아직 응답 노트가 없어요.<br/><span className="small">기도가 이루어지면 그 기도 제목의 ••• → <b>응답됐어요</b>를 눌러 감사를 나눠요.</span></>}</div>}
+      {priv
+        ? <div className="pray-hero mine">
+            <b>나만 보는 기도예요</b>
+            <span>식구들에게 보이지 않고, 알림도 가지 않아요</span>
+            <button className="btn sm primary" onClick={() => setCompose(true)}><LIcon name="lock" size={18}/>비공개 기도 적기</button>
+          </div>
+        : <div className="pray-hero">
+            <b>기도 제목을 나누고, 서로를 위해 기도해요</b>
+            <span>{prayedToday.length ? `오늘 ${prayedToday.map(id => C.getM(id).name).join(', ')}${josa(C.getM(prayedToday[prayedToday.length - 1]).name, '이', '가').slice(-1)} 함께 기도했어요` : '오늘 첫 번째로 기도해 보세요'}</span>
+            <button className="btn sm primary" onClick={() => setCompose(true)}><LIcon name="hand-heart" size={18}/>기도 나누기</button>
+          </div>}
+      <div className="pad chips" style={{ margin: '2px 0 10px' }}>
+        <button className={'chip' + (view === 'now' ? ' pon' : '')} aria-pressed={view === 'now'} onClick={() => setView('now')}><PrayHands size={20}/>기도 중 {now.length}</button>
+        <button className={'chip' + (view === 'done' ? ' pon' : '')} aria-pressed={view === 'done'} onClick={() => setView('done')}>✨ 응답 노트 {done.length}</button>
+      </div>
+      {!list.length && <div className="empty">{view === 'now' ? <>아직 {priv ? '적어 둔 기도가' : '기도 제목이'} 없어요.<br/><span className="small">위의 <b>{priv ? '비공개 기도 적기' : '기도 나누기'}</b>로 첫 기도{priv ? '를 적어' : ' 제목을 올려'} 보세요.</span></> : <>아직 응답 노트가 없어요.<br/><span className="small">기도가 이루어지면 그 기도{priv ? '' : ' 제목'}의 ••• → <b>응답됐어요</b>를 눌러 감사를 {priv ? '적어요' : '나눠요'}.</span></>}</div>}
       {list.map(p => <PrayCard key={p.id} p={p} focus={C.prayFocus === p.id}/>)}
-      <PrayCompose open={compose} onClose={() => setCompose(false)}/>
+      <PrayCompose open={compose} startPriv={priv} onSaved={v => { setPriv(v); setView('now'); }} onClose={() => setCompose(false)}/>
     </>
   );
 }
@@ -2966,7 +2957,7 @@ function useViewed(ref, id, kind, author) {
 }
 
 const TABLE_KO = { members: '식구', posts: '소식', comments: '댓글', reactions: '마음', notes: '냉장고 메모', events: '일정', letters: '편지', questions: '이번 주 질문', answers: '답', question_bank: '질문 상자',
-  prayers: '기도', prayer_marks: '기도했어요', polls: '투표', poll_votes: '투표에서 고른 것', comment_reacts: '댓글 마음', memories: '추억', wishes: '바라는 것', event_tasks: '할 일', visits: '방문 기록', views: '조회 기록', app_settings: '설정' };
+  prayers: '기도', prayer_marks: '기도했어요', polls: '투표', poll_votes: '투표에서 고른 것', comment_reacts: '댓글 마음', gratitudes: '감사한줄', my_prayers: '비공개 기도', memories: '추억', wishes: '바라는 것', event_tasks: '할 일', visits: '방문 기록', views: '조회 기록', app_settings: '설정' };
 /* 점수 규칙 (서버 family_points 와 같은 기본값) */
 const POINT_DEF = { visit: 2, post: 10, daily: 5, answer: 10, comment: 3, letter: 5, prayer: 5, pmark: 2, react: 1, view: 1,
   post_cap: 3, daily_cap: 1, comment_cap: 10, letter_cap: 3, prayer_cap: 3, view_cap: 30 };
@@ -3657,8 +3648,8 @@ function App() {
   const [loaded, setLoaded] = useState(false); const [loadErr, setLoadErr] = useState('');
   const [tab, setTab] = useState('home');
   const [toastMsg, setToastMsg] = useState('');
-  const [D, setD] = useState({ members: [], posts: [], reactions: [], comments: [], notes: [], events: [], letters: [], questions: [], answers: [], bank: [], prayers: [], pmarks: [], nreacts: [], nreplies: [], polls: [], pvotes: [], creacts: [], moods: [] });
-  const [moodOpen, setMoodOpen] = useState(null);   // 오늘 내 마음 창: null 닫힘 · 'cells' · 'help'
+  const [D, setD] = useState({ members: [], posts: [], reactions: [], comments: [], notes: [], events: [], letters: [], questions: [], answers: [], bank: [], prayers: [], pmarks: [], nreacts: [], nreplies: [], polls: [], pvotes: [], creacts: [], gratitudes: [], myPrayers: [] });
+  const [gratDay, setGratDay] = useState(null); const [gratList, setGratList] = useState(false);   // 감사한줄: 쓰는 날(null 닫힘) · 모아 보기
   useEffect(() => { if (me) store.del('fz_mood_' + me); }, [me]);   // 예전 '나만 보기' 흔적 지우기
   const [noteView, setNoteView] = useState(null);
   /* 알림 지우기: 이 폰에서만 숨긴다 (지운 알림 열쇠들 + "이때까지 모두 지움") */
@@ -3683,7 +3674,7 @@ function App() {
 
   const loadAll = async () => {
     try {
-      const [ms, ps, rs, cs, ns, es, ls, qs, as, bk, pr, pk, nr, ny, pl, pv, cr, mo] = await Promise.all([
+      const [ms, ps, rs, cs, ns, es, ls, qs, as, bk, pr, pk, nr, ny, pl, pv, cr, gt, mp] = await Promise.all([
         db.list('members', 'select=*&order=sort,created_at,id'),
         db.list('posts', 'select=*&order=happened_on.desc,created_at.desc,id'),
         db.list('reactions', 'select=post_id,member_id,emoji,created_at&order=created_at,post_id,member_id,emoji'),
@@ -3701,10 +3692,11 @@ function App() {
         db.list('polls', 'select=*&order=created_at.desc,id').catch(() => []),
         db.list('poll_votes', 'select=*&order=created_at,poll_id,member_id,opt').catch(() => []),
         db.list('comment_reacts', 'select=*&order=created_at,comment_id,member_id').catch(() => []),
-        db.list('mood_checkins', `select=member_id,day,cell,word,updated_at&day=eq.${ymd()}&order=member_id`).catch(() => [])   // 오늘 가족에게 보여 준 마음만
+        db.list('gratitudes', 'select=*&order=day.desc,member_id').catch(() => []),
+        db.list('my_prayers', 'select=*&order=created_at.desc,id').catch(() => [])   // 비공개 기도: 서버가 내 것만 준다
       ]);
       if (!ms.length && !(await db.rpc('is_family'))) { leave('가족 암호가 바뀌었어요. 새 암호를 넣어 주세요.'); return; }
-      setD({ members: ms, posts: ps.map(p => ({ ...p, tagged: p.tagged || [], photos: photosOf(p) })), reactions: rs, comments: cs, notes: ns, events: es, letters: ls, questions: qs, answers: as, bank: bk, prayers: pr, pmarks: pk, nreacts: nr, nreplies: ny, polls: pl, pvotes: pv, creacts: cr, moods: mo });
+      setD({ members: ms, posts: ps.map(p => ({ ...p, tagged: p.tagged || [], photos: photosOf(p) })), reactions: rs, comments: cs, notes: ns, events: es, letters: ls, questions: qs, answers: as, bank: bk, prayers: pr, pmarks: pk, nreacts: nr, nreplies: ny, polls: pl, pvotes: pv, creacts: cr, gratitudes: gt, myPrayers: mp.map(p => ({ ...p, priv: true })) });
       setLoaded(true); setLoadErr('');
       return { ms, qs };
     } catch (e) { setLoadErr(navigator.onLine === false ? '인터넷이 끊겨 있어요' : e.message); toast(navigator.onLine === false ? '인터넷 연결을 확인해 주세요' : '가족 공간을 읽지 못했어요: ' + e.message); }
@@ -3724,14 +3716,27 @@ function App() {
   const runBackup = async manual => {
     try {
       if ((await gwVersion()) < 2) { if (manual) toast('사진 창구 스크립트를 새 버전으로 배포해야 해요'); return false; }
-      const tables = ['members', 'posts', 'reactions', 'comments', 'notes', 'events', 'letters', 'questions', 'answers', 'question_bank', 'prayers', 'prayer_marks', 'memories', 'wishes', 'event_tasks', 'visits', 'views', 'app_settings', 'note_reacts', 'note_replies', 'polls', 'poll_votes', 'comment_reacts'];
-      const all = await Promise.all(tables.map(t => db.list(t, t === 'reactions' ? 'select=*&order=post_id,member_id,emoji' : t === 'prayer_marks' ? 'select=*&order=prayer_id,member_id,day' : t === 'poll_votes' ? 'select=*&order=poll_id,member_id,opt' : t === 'comment_reacts' ? 'select=*&order=comment_id,member_id' : t === 'visits' ? 'select=*&order=member_id,day' : t === 'views' ? 'select=*&order=item_id,member_id' : t === 'app_settings' ? 'select=*&order=k' : t === 'note_reacts' ? 'select=*&order=note_id,member_id' : undefined).catch(() => null)));
+      const tables = ['members', 'posts', 'reactions', 'comments', 'notes', 'events', 'letters', 'questions', 'answers', 'question_bank', 'prayers', 'prayer_marks', 'memories', 'wishes', 'event_tasks', 'visits', 'views', 'app_settings', 'note_reacts', 'note_replies', 'polls', 'poll_votes', 'comment_reacts', 'gratitudes', 'my_prayers'];
+      const all = await Promise.all(tables.map(t => db.list(t, t === 'reactions' ? 'select=*&order=post_id,member_id,emoji' : t === 'prayer_marks' ? 'select=*&order=prayer_id,member_id,day' : t === 'poll_votes' ? 'select=*&order=poll_id,member_id,opt' : t === 'comment_reacts' ? 'select=*&order=comment_id,member_id' : t === 'visits' || t === 'gratitudes' ? 'select=*&order=member_id,day' : t === 'views' ? 'select=*&order=item_id,member_id' : t === 'app_settings' ? 'select=*&order=k' : t === 'note_reacts' ? 'select=*&order=note_id,member_id' : undefined).catch(() => null)));
       /* 표를 못 읽었는데 빈 칸으로 저장하면, 그날의 멀쩡한 백업을 빈 백업으로 덮어쓴다 → 중요한 표를 하나라도 못 읽으면 이번 백업은 건너뛴다 */
       const CORE = ['members', 'posts', 'reactions', 'comments', 'notes', 'events', 'letters', 'questions', 'answers', 'question_bank', 'prayers'];
       const failed = tables.filter((t, i) => all[i] === null);
       if (failed.some(t => CORE.includes(t))) throw new Error('가족 기록 일부를 읽지 못했어요 (' + failed.join(', ') + '). 나중에 다시 해 주세요');
       const data = { app: 'THE FAMILY ZONE', saved_at: new Date().toISOString(), by: me };
       tables.forEach((t, i) => data[t] = all[i] || []);
+      /* 비공개 기도: 서버는 이 폰 주인의 것만 준다. 그런데 백업은 하루 한 파일이고 나중에 연 폰이 덮어쓰므로,
+         다른 식구의 비공개 기도는 가장 최근 백업에서 그대로 이어받는다 (화면에는 안 보인다). 내 것은 늘 지금 서버 것으로 바꾼다 */
+      try {
+        const last = ((await gw('bklist')).list || [])[0];
+        if (last) {
+          const f = await gw('get', { id: last.id });
+          const prev = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(f.data), c => c.charCodeAt(0))));
+          const minePrayersRead = !failed.includes('my_prayers');
+          const keep = (prev.my_prayers || []).filter(p => (p.author_id !== me || !minePrayersRead) && data.members.some(m => m.id === p.author_id)
+            && !data.prayers.some(x => x.id === p.id) && !data.my_prayers.some(x => x.id === p.id));
+          data.my_prayers = [...data.my_prayers, ...keep];
+        }
+      } catch (e) { failed.push('my_prayers(이어받기)'); }
       if (failed.length) data._failed = failed;   // 덜 중요한 표만 못 읽은 경우: 백업은 하되 무엇이 빠졌는지 적어 둔다
       await gw('backup', { day: ymd(), data: JSON.stringify(data) });
       store.set('fz_bk', ymd());
@@ -3818,21 +3823,12 @@ function App() {
   }, [posts, D, me, prevSeen, notiHide]);
   const newCount = activity.filter(x => x.isNew).length;
 
-  /* 오늘 내 마음 (서버 mood_checkins, 오늘 것) */
-  const todayKey = ymd();
-  const famMine = D.moods.find(x => x.member_id === me && x.day === todayKey);
-  const myMood = famMine && MOOD[famMine.cell] ? { cell: famMine.cell, word: famMine.word } : null;
-  const saveMood = ({ cell, word }) => {
-    const day = ymd();
-    return write(async () => {
-      await db.upsert('mood_checkins', { member_id: me, day, cell, word: word || null, updated_at: new Date().toISOString() }, 'member_id,day');
-    }, '오늘 내 마음을 식구들에게 보여 줘요');
-  };
-  const clearMood = () => famMine ? write(() => db.del('mood_checkins', `member_id=eq.${me}&day=eq.${ymd()}`), '오늘 마음을 지웠어요') : Promise.resolve(true);
+  /* 감사한줄 */
+  const saveGrat = (day, content) => write(() => db.upsert('gratitudes', { member_id: me, day, content, updated_at: new Date().toISOString() }, 'member_id,day'), '감사한줄을 남겼어요 🌱');
+  const delGrat = day => write(() => db.del('gratitudes', `member_id=eq.${me}&day=eq.${day}`), '지웠어요');
 
   const C = {
-    myMood, saveMood, clearMood, openMood: s => setMoodOpen(s || 'cells'),
-    familyMood: id => { const x = D.moods.find(m => m.member_id === id && m.day === todayKey); return x && MOOD[x.cell] ? x : null; },
+    gratitudes: D.gratitudes, saveGrat, delGrat, openGrat: d => setGratDay(d), openGratList: () => setGratList(true),
     me, members: D.members, posts, comments: D.comments, notes: D.notes, letters: D.letters, questions: D.questions, answers: D.answers,
     allEvents, getM, unread, weekQ, activity, speaking, fontSize, bank: D.bank,
     likesOf: id => likesMap[id] || [], reactsOf: id => reactMap[id] || [], myReact: id => ((reactMap[id] || []).find(r => r.member_id === me) || {}).emoji || null, commentsOf: id => cmtMap[id] || [],
@@ -3895,7 +3891,7 @@ function App() {
       if (!(memberMap[me] && memberMap[me].is_admin)) { toast('식구를 명단에서 빼는 건 관리자만 할 수 있어요'); return; }
       if (D.members.length <= 1) { toast('마지막 한 명은 뺄 수 없어요'); return; }
       if (m.id === me) { toast('나 자신은 뺄 수 없어요'); return; }
-      if (!window.confirm(`${josa(m.name, '을', '를')} 명단에서 뺄까요?\n\n쓴 소식·편지·댓글은 남지만, ${m.name}의 마음(이모지)·투표·기도했어요 기록·메모 답글·PIN 은 같이 지워지고 되돌릴 수 없어요.`)) return;
+      if (!window.confirm(`${josa(m.name, '을', '를')} 명단에서 뺄까요?\n\n쓴 소식·편지·댓글은 남지만, ${m.name}의 마음(이모지)·투표·기도했어요 기록·감사한줄·비공개 기도·메모 답글·PIN 은 같이 지워지고 되돌릴 수 없어요.`)) return;
       if (!window.confirm(`정말 ${josa(m.name, '을', '를')} 빼시겠어요?`)) return;
       if (await write(async () => { const r = await sb(`members?id=eq.${m.id}`, { method: 'DELETE', prefer: 'return=representation' }); if (!r || !r.length) throw new Error('서버가 막았어요 (관리자만 뺄 수 있어요)'); }, `${josa(m.name, '을', '를')} 명단에서 뺐어요`)) { setMemberEdit(null); setProfile(null); }
     },
@@ -3931,10 +3927,23 @@ function App() {
     editNoteReply: (r, content) => write(() => db.patch('note_replies', r.id, { content, edited_at: new Date().toISOString() }), '답글을 수정했어요'),
     editComment: (c, content) => write(() => db.patch('comments', c.id, { content, edited_at: new Date().toISOString() }), '댓글을 수정했어요'),
     deleteNoteReply: r => { if (window.confirm('이 답글을 지울까요?')) write(() => db.del('note_replies', `id=eq.${r.id}`), '답글을 지웠어요'); }, openAdmin: () => setAdmin(true), isAdmin: !!(memberMap[me] && memberMap[me].is_admin),
-    openLetters: () => setLettersOpen(true), openNoti: () => setNotiOpen(true), prayers: D.prayers, pmarks: D.pmarks, prayFocus,
+    openLetters: () => setLettersOpen(true), openNoti: () => setNotiOpen(true), prayers: D.prayers, myPrayers: D.myPrayers, pmarks: D.pmarks, prayFocus,
     openPray: id => { setTab('pray'); setPrayFocus(id); },
+    /* 공개 ↔ 비공개 */
+    movePray: p => {
+      if (!window.confirm(p.priv ? '이 기도를 공개할까요?\n\n온 가족이 볼 수 있고, 식구들에게 알림이 가요.'
+        : '이 기도를 비공개로 바꿀까요?\n\n이제부터 나만 볼 수 있어요. 식구들이 남긴 "기도했어요" 기록은 지워져요. 이미 간 알림과 지난 백업에는 남아 있어요.')) return;
+      write(() => db.rpc('prayer_move', { p_id: p.id, p_private: !p.priv }), p.priv ? '공개로 바꿨어요. 온 가족이 함께 기도해요 🙏' : '비공개로 바꿨어요. 이제 나만 보여요 🔒');
+    },
     /* 🙏 기도했어요: 오늘 한 번 (다시 누르면 취소) */
     togglePray: async p => {
+      if (p.priv) {   // 비공개: 기도한 날을 내 기도 줄에만 적는다
+        const d0 = ymd(), was = p.days || [], did = was.includes(d0), days = did ? was.filter(x => x !== d0) : [...was, d0];
+        const put = v => setD(d => ({ ...d, myPrayers: d.myPrayers.map(x => x.id === p.id ? { ...x, days: v } : x) }));
+        put(days); if (!did) toast('기도했어요 🙏');
+        try { await db.patch('my_prayers', p.id, { days }); } catch (e) { toast('저장하지 못했어요'); loadAll(); }
+        return;
+      }
       const day = ymd(); const had = D.pmarks.some(m => m.prayer_id === p.id && m.member_id === me && m.day === day);
       setD(d => ({ ...d, pmarks: had ? d.pmarks.filter(m => !(m.prayer_id === p.id && m.member_id === me && m.day === day)) : [...d.pmarks, { prayer_id: p.id, member_id: me, day, created_at: new Date().toISOString() }] }));
       if (!had) toast('함께 기도했어요 🙏');
@@ -4040,7 +4049,8 @@ function App() {
       <LetterCompose cfg={letterCfg} onClose={() => setLetterCfg(null)}/>
       <LetterView l={letterView} onClose={() => setLetterView(null)}/>
       <QuestionSheet q={question} onClose={() => setQuestion(null)}/>
-      <MoodSheet open={!!moodOpen} start={moodOpen} onClose={() => setMoodOpen(null)}/>
+      <GratitudeList open={gratList} onClose={() => setGratList(false)}/>
+      <GratitudeSheet day={gratDay} onClose={() => setGratDay(null)}/>
       <MemberEdit m={memberEdit} onClose={() => setMemberEdit(null)}/>
       <SettingsSheet open={settings} onClose={() => setSettings(false)}/>
       <AdminSheet open={admin} onClose={() => setAdmin(false)}/>
